@@ -3,7 +3,7 @@
 Discord アカウントでログインする SSO。サービスごとに Discord アプリを作らなくても、PhosSSO に登録するだけで「Discord でログイン」を付けられるようにする。
 
 - 本番: https://sso.phosprism.com (Cloudflare Workers、カスタムドメイン)
-- リポジトリ: https://github.com/kudaken0/PhosSSO (public)
+- リポジトリ: https://github.com/phosprism/PhosSSO (public)
 - デザインの方針は [design.md](design.md) にある。画面を変更する前に読む
 
 ## 仕組み
