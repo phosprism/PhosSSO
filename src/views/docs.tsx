@@ -1,7 +1,8 @@
 import type { FC } from "hono/jsx";
 import type { UserRow } from "../env";
 import { Layout } from "./layout";
-import { IconArrowRight } from "./icons";
+import { CSS_VERSION } from "../styles";
+import { IconArrowRight, IconCopy } from "./icons";
 
 export const DocsPage: FC<{ user: UserRow | null; admin: boolean; issuer: string; prompt: string }> = ({ user, admin, issuer, prompt }) => {
   const promptBody = prompt.split(/\n---\n/).slice(1).join("\n---\n").trim();
@@ -117,16 +118,26 @@ export const DocsPage: FC<{ user: UserRow | null; admin: boolean; issuer: string
             Claude Code などのコーディング用 LLM に、下の文章をそのまま渡すと導入作業を進められます。テキストだけを取り出したいときは{" "}
             <a href="/docs/prompt.md">prompt.md</a> を開いてください。
           </p>
-          <pre class="prompt-box">
-            <code>{promptBody}</code>
-          </pre>
+          <div class="code-block">
+            <div class="code-head">
+              <span class="mono muted">prompt.md</span>
+              <button class="btn btn-secondary btn-sm" type="button" data-copy="prompt-text" hidden>
+                <IconCopy />
+                <span data-copy-label>コピー</span>
+              </button>
+            </div>
+            <pre class="prompt-box">
+              <code id="prompt-text">{promptBody}</code>
+            </pre>
+          </div>
           <div class="actions">
-            <a class="btn btn-secondary" href="/docs/prompt.md">
+            <a class="btn btn-ghost" href="/docs/prompt.md">
               プロンプトをテキストで開く
               <IconArrowRight />
             </a>
           </div>
         </article>
+        <script src={`/assets/copy.js?v=${CSS_VERSION}`} defer></script>
       </div>
     </Layout>
   );

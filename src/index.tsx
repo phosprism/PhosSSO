@@ -18,7 +18,7 @@ const CSP = [
   "style-src 'self' https://fonts.googleapis.com",
   "font-src https://fonts.gstatic.com",
   "img-src 'self' https://cdn.discordapp.com data:",
-  "script-src 'none'",
+  "script-src 'self'",
   "connect-src 'self'",
   "base-uri 'none'",
   "frame-ancestors 'none'",
@@ -51,6 +51,46 @@ app.get("/docs/prompt.md", (c) => {
 
 app.get("/assets/app.css", (c) =>
   c.body(css, 200, { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "public, max-age=31536000, immutable" }),
+);
+
+// コピーボタン。data-copy に指定した要素の文字をクリップボードへ入れる
+const COPY_JS = `function fallbackCopy(text) {
+  var ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  var ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+  document.body.removeChild(ta);
+  return ok;
+}
+document.querySelectorAll("[data-copy]").forEach(function (btn) {
+  var target = document.getElementById(btn.getAttribute("data-copy"));
+  var label = btn.querySelector("[data-copy-label]");
+  if (!target) return;
+  btn.hidden = false;
+  var timer;
+  function done(ok) {
+    if (ok) btn.setAttribute("data-state", "done"); else btn.removeAttribute("data-state");
+    label.textContent = ok ? "コピーしました" : "コピーできませんでした";
+    clearTimeout(timer);
+    timer = setTimeout(function () { btn.removeAttribute("data-state"); label.textContent = "コピー"; }, 2000);
+  }
+  btn.addEventListener("click", function () {
+    var text = target.textContent;
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallbackCopy(text)); });
+    } else {
+      done(fallbackCopy(text));
+    }
+  });
+});
+`;
+app.get("/assets/copy.js", (c) =>
+  c.body(COPY_JS, 200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "public, max-age=31536000, immutable" }),
 );
 
 app.get("/favicon.ico", (c) => c.redirect("/favicon.svg", 301));

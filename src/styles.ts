@@ -1,5 +1,5 @@
 // design.md の値をそのまま使う。値を増やすときは design.md も直す。
-export const CSS_VERSION = "3";
+export const CSS_VERSION = "5";
 
 export const css = /* css */ `
 :root {
@@ -221,9 +221,13 @@ td a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .doc li + li { margin-top: 8px; }
 .doc code { font-family: var(--mono); font-size: 13px; background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; color: var(--text); }
 pre { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px; overflow-x: auto; font: 400 13px/1.7 var(--mono); color: var(--text); margin: 16px 0 0; }
-pre code { background: none; border: 0; padding: 0; }
+pre code, .doc pre code { background: none; border: 0; padding: 0; border-radius: 0; color: inherit; }
 .doc .table-wrap { margin-top: 16px; }
+.code-block { margin-top: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); overflow: hidden; }
+.code-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 20px; border-bottom: 1px solid var(--line); }
+.code-block pre { margin: 0; border: 0; border-radius: 0; }
 .prompt-box { max-height: 360px; }
+[data-copy][data-state="done"] { color: var(--ok); }
 .logo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0 0; }
 .logo-tile { margin: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: grid; grid-template-rows: 112px auto; }
 .logo-tile img { place-self: center; width: auto; max-width: 80%; }
