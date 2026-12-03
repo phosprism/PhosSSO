@@ -55,7 +55,7 @@ export function evaluateAccess(input: {
   if (global?.id) {
     checks.push({
       kind: "guild",
-      label: global.name ? `サーバー「${global.name}」に参加` : "Phosprism のサーバーに参加",
+      label: global.name ? `サーバー「${global.name}」に参加` : "Phos'Prism のサーバーに参加",
       ok: isMember(global.id),
     });
   }

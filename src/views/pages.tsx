@@ -22,10 +22,10 @@ export const HomePage: FC<Base> = ({ user, admin }) => (
           <h1 class="title-xl">
             Discord のアカウントで
             <br />
-            Phosprism のサービスに入る
+            Phos'Prism のサービスに入る
           </h1>
           <p class="lead">
-            PhosSSO は Phosprism のサービスに共通のログイン窓口です。Discord でログインすると、サーバーへの参加やロールを確かめたうえで、各サービスへ案内します。
+            PhosSSO は Phos'Prism のサービスに共通のログイン窓口です。Discord でログインすると、サーバーへの参加やロールを確かめたうえで、各サービスへ案内します。
           </p>
           <p class="members-note">PhosSSO は Phos'Prism のメンバー専用です。メンバーではない方は利用できません。</p>
           <div class="actions">
@@ -47,9 +47,9 @@ export const HomePage: FC<Base> = ({ user, admin }) => (
         </div>
         <Pass
           holder={user ? holderOf(user) : null}
-          destination="Phosprism のサービス"
+          destination="Phos'Prism のサービス"
           checks={[
-            { kind: "guild", label: "Phosprism のサーバーに参加", state: "ok" },
+            { kind: "guild", label: "Phos'Prism のサーバーに参加", state: "ok" },
             { kind: "role", label: "サービスが指定したロールを持っている", state: "ok" },
             { kind: "user", label: "サービスの許可リストに含まれている", state: "idle", note: "サービスが指定したときだけ確かめます" },
           ]}

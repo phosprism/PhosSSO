@@ -4,7 +4,7 @@
 
 ---
 
-あなたは、このリポジトリのサービスに PhosSSO によるログインを組み込みます。PhosSSO は Phosprism のサービス共通のログイン窓口で、Discord アカウントでログインさせ、サーバーへの参加やロールを確かめてからサービスに戻します。サービス側から見ると、標準の OpenID Connect プロバイダーです。Discord の OAuth2 を直接呼んだり、Discord のアプリを作ったりはしません。
+あなたは、このリポジトリのサービスに PhosSSO によるログインを組み込みます。PhosSSO は Phos'Prism のサービス共通のログイン窓口で、Discord アカウントでログインさせ、サーバーへの参加やロールを確かめてからサービスに戻します。サービス側から見ると、標準の OpenID Connect プロバイダーです。Discord の OAuth2 を直接呼んだり、Discord のアプリを作ったりはしません。
 
 ## PhosSSO の仕様
 

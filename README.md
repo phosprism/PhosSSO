@@ -1,6 +1,6 @@
 # PhosSSO
 
-Discord アカウントでログインする、Phosprism のサービス共通の SSO です。OpenID Connect のプロバイダーとして動くので、各サービスは Discord のアプリを作らずに「Discord でログイン」を付けられます。
+Discord アカウントでログインする、Phos'Prism のサービス共通の SSO です。OpenID Connect のプロバイダーとして動くので、各サービスは Discord のアプリを作らずに「Discord でログイン」を付けられます。
 
 - 本番: https://sso.phosprism.com
 - 導入の手順: https://sso.phosprism.com/docs

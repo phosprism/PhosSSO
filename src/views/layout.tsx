@@ -17,13 +17,13 @@ export const Layout: FC<LayoutProps> = ({ title, user, admin, current, children 
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
       <title>{title === "PhosSSO" ? title : `${title} | PhosSSO`}</title>
-      <meta name="description" content="Discord のアカウントで Phosprism のサービスにログインするための窓口" />
+      <meta name="description" content="Discord のアカウントで Phos'Prism のサービスにログインするための窓口" />
       <meta name="theme-color" content="#0b0d12" />
       <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
       <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
       <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
       <meta property="og:title" content="PhosSSO" />
-      <meta property="og:description" content="Discord のアカウントで Phosprism のサービスにログインするための窓口" />
+      <meta property="og:description" content="Discord のアカウントで Phos'Prism のサービスにログインするための窓口" />
       <meta property="og:image" content="https://sso.phosprism.com/og.png" />
       <meta name="twitter:card" content="summary_large_image" />
       <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -68,7 +68,7 @@ export const Layout: FC<LayoutProps> = ({ title, user, admin, current, children 
       <footer class="site-footer">
         <div class="shell">
           <span class="mono">sso.phosprism.com</span>
-          <span>Phosprism</span>
+          <span>Phos'Prism</span>
         </div>
       </footer>
     </body>
