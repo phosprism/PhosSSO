@@ -332,6 +332,7 @@ const EVENT_LABELS: Record<string, string> = {
   session_secret_generated: "SESSION_SECRET 生成",
   settings_updated: "設定変更",
   login_blocked: "停止中のログイン",
+  turnstile_failed: "人による操作の確認に失敗",
   user_signed_out: "強制ログアウト",
   user_disabled: "利用を停止",
   user_enabled: "利用を再開",

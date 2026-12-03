@@ -18,7 +18,8 @@ const CSP = [
   "style-src 'self' https://fonts.googleapis.com",
   "font-src https://fonts.gstatic.com",
   "img-src 'self' https://cdn.discordapp.com data:",
-  "script-src 'self'",
+  "script-src 'self' https://challenges.cloudflare.com",
+  "frame-src https://challenges.cloudflare.com",
   "connect-src 'self'",
   "base-uri 'none'",
   "frame-ancestors 'none'",
@@ -91,6 +92,19 @@ document.querySelectorAll("[data-copy]").forEach(function (btn) {
 `;
 app.get("/assets/copy.js", (c) =>
   c.body(COPY_JS, 200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "public, max-age=31536000, immutable" }),
+);
+
+// 同意画面の Turnstile。確認が済んだら「許可して続ける」を押せるようにし、期限切れや失敗でまた押せなくする
+const TURNSTILE_JS = `(function () {
+  function set(on) {
+    document.querySelectorAll("[data-turnstile-submit]").forEach(function (b) { b.disabled = !on; });
+  }
+  window.phosssoTurnstileOk = function () { set(true); };
+  window.phosssoTurnstileReset = function () { set(false); };
+})();
+`;
+app.get("/assets/turnstile.js", (c) =>
+  c.body(TURNSTILE_JS, 200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "public, max-age=31536000, immutable" }),
 );
 
 app.get("/favicon.ico", (c) => c.redirect("/favicon.svg", 301));

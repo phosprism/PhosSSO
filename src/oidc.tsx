@@ -9,6 +9,7 @@ import { evaluateAccess, guildsToCheck, type Check, type Membership } from "./po
 import { checkCsrf, discordAccessToken, destroySession } from "./session";
 import { publicJwks, signIdToken } from "./jwt";
 import { ConsentPage, DeniedPage, ErrorPage } from "./views/pages";
+import { turnstileSiteKey, verifyTurnstile, type TurnstileResult } from "./turnstile";
 
 export const SUPPORTED_SCOPES = ["openid", "profile", "roles"] as const;
 const CODE_TTL = 60;
@@ -221,7 +222,12 @@ oidc.get("/authorize", async (c) => {
   return renderConsent(c, prep);
 });
 
-function renderConsent(c: Context<AppEnv>, prep: Prepared) {
+const TURNSTILE_ERRORS: Record<Exclude<TurnstileResult, "ok">, string> = {
+  failed: "人による操作かを確認できませんでした。もう一度確認してから「許可して続ける」を押してください。",
+  unavailable: "Cloudflare の確認サービスに接続できませんでした。少し待ってから、もう一度お試しください。",
+};
+
+function renderConsent(c: Context<AppEnv>, prep: Prepared, turnstile?: Exclude<TurnstileResult, "ok">) {
   const fields: Record<string, string> = {};
   for (const k of AUTHZ_PARAMS) if (prep.params[k] && k !== "prompt") fields[k] = prep.params[k]!;
   c.header("Cache-Control", "no-store");
@@ -236,7 +242,10 @@ function renderConsent(c: Context<AppEnv>, prep: Prepared) {
       fields={fields}
       csrf={prep.session.csrf}
       returnTo={authorizeUrl(prep.params)}
+      turnstileSiteKey={turnstileSiteKey(c.env)}
+      error={turnstile && TURNSTILE_ERRORS[turnstile]}
     />,
+    turnstile === "failed" ? 400 : turnstile === "unavailable" ? 503 : 200,
   );
 }
 
@@ -254,11 +263,18 @@ oidc.post("/authorize", async (c) => {
     return c.html(<ErrorPage {...base(c)} heading="操作を確認できませんでした" message="ページの有効期限が切れたか、別の画面から送信されました。サービスからもう一度ログインしてください。" />, 400);
   }
   const p = pickParams(body);
+  const allow = body.decision === "allow";
+  // 許可のときだけ、Discord に問い合わせる前に Turnstile のトークンを確かめる。やめるときは確かめない
+  const human: TurnstileResult = allow && turnstileSiteKey(c.env) ? await verifyTurnstile(c.env, body["cf-turnstile-response"], c.req.header("CF-Connecting-IP") ?? null) : "ok";
   const prep = await prepare(c, p);
   if (prep instanceof Response) return prep;
-  if (body.decision !== "allow") {
+  if (!allow) {
     await audit(c.env, "consent_declined", { userId: prep.session.user.id, clientId: prep.client.id });
     return redirectWith(c.env, p.redirect_uri!, { error: "access_denied", error_description: "user declined", state: p.state });
+  }
+  if (human !== "ok") {
+    await audit(c.env, "turnstile_failed", { userId: prep.session.user.id, clientId: prep.client.id, detail: human });
+    return renderConsent(c, prep, human);
   }
   await saveConsent(c.env, prep.session.user.id, prep.client.id, prep.scope.join(" "));
   return issueCode(c.env, prep);

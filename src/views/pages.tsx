@@ -4,6 +4,7 @@ import type { ConsentRow } from "../db";
 import type { Check } from "../policy";
 import { avatarUrl, displayName } from "../discord";
 import { Layout } from "./layout";
+import { CSS_VERSION } from "../styles";
 import { Pass, formatDate, formatTime, type PassCheck } from "./pass";
 import { IconArrowRight, IconExternal, IconIdCard, IconImage, IconLogOut, IconTag } from "./icons";
 
@@ -178,8 +179,11 @@ export const ConsentPage: FC<
     fields: AuthorizeHidden;
     csrf: string;
     returnTo: string;
+    /** あれば Turnstile のウィジェットを出し、確認が済むまで「許可して続ける」を押せなくする */
+    turnstileSiteKey?: string | null;
+    error?: string;
   }
-> = ({ user, admin, me, clientName, clientHome, scopes, checks, fields, csrf, returnTo }) => (
+> = ({ user, admin, me, clientName, clientHome, scopes, checks, fields, csrf, returnTo, turnstileSiteKey, error }) => (
   <Layout title={`${clientName} へのログイン`} user={user} admin={admin}>
     <div class="shell">
       <section class="split">
@@ -224,15 +228,39 @@ export const ConsentPage: FC<
             )}
           </ul>
           <p class="fineprint">メールアドレスや、参加しているサーバーの一覧は渡しません。</p>
-          <form method="post" action="/authorize" class="actions">
+          {error && (
+            <p class="flash flash-ng" role="alert">
+              {error}
+            </p>
+          )}
+          <form method="post" action="/authorize">
             <Hidden fields={fields} />
             <input type="hidden" name="csrf" value={csrf} />
-            <button class="btn btn-primary" type="submit" name="decision" value="allow">
-              許可して続ける
-            </button>
-            <button class="btn btn-secondary" type="submit" name="decision" value="deny">
-              やめる
-            </button>
+            {turnstileSiteKey && (
+              <div class="human-check">
+                <div
+                  class="cf-turnstile"
+                  data-sitekey={turnstileSiteKey}
+                  data-action="consent"
+                  data-theme="dark"
+                  data-language="ja"
+                  data-callback="phosssoTurnstileOk"
+                  data-expired-callback="phosssoTurnstileReset"
+                  data-error-callback="phosssoTurnstileReset"
+                />
+                <p class="hint">人による操作かを確認しています。確認が済むと「許可して続ける」を押せます。</p>
+                <script src={`/assets/turnstile.js?v=${CSS_VERSION}`} defer></script>
+                <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" defer></script>
+              </div>
+            )}
+            <div class="actions">
+              <button class="btn btn-primary" type="submit" name="decision" value="allow" disabled={!!turnstileSiteKey} data-turnstile-submit={turnstileSiteKey ? "" : undefined}>
+                許可して続ける
+              </button>
+              <button class="btn btn-secondary" type="submit" name="decision" value="deny">
+                やめる
+              </button>
+            </div>
           </form>
           <form method="post" action="/switch" style="margin-top:16px">
             <input type="hidden" name="csrf" value={csrf} />

@@ -6,6 +6,9 @@ export type Env = {
   SIGNING_KEY: string;
   ENCRYPTION_KEY: string;
   ADMIN_DISCORD_IDS?: string;
+  /** Cloudflare Turnstile のサイトキー。シークレットキーと両方あるときだけ同意画面で確かめる */
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
 };
 
 export type UserRow = {

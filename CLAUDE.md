@@ -17,7 +17,7 @@ PhosSSO は OpenID Connect のプロバイダーとして動き、上流の認�
 1. サービスが `/authorize` にリダイレクトする
 2. PhosSSO にセッションがなければ Discord のログインへ送る(scope は `identify guilds.members.read`)
 3. ログイン後、アクセス条件を判定する(下記)。満たさなければ理由を表示して止める
-4. 初回だけ同意画面を出し、認可コードを発行してサービスへ戻す
+4. 初回だけ同意画面を出し、認可コードを発行してサービスへ戻す。同意画面では Cloudflare Turnstile で人による操作かを確かめ、確認が済むまで「許可して続ける」を押せない(下記)
 5. サービスは `/token` で ID トークン(RS256)とアクセストークンを受け取る
 
 ### ユーザーの管理
@@ -30,6 +30,15 @@ PhosSSO は OpenID Connect のプロバイダーとして動き、上流の認�
 - 削除する: ユーザーの行と関連する行を消す。監査ログは残す。次に Discord でログインすれば新しく作られるので、ログインさせたくないときは止める
 
 自分自身と `ADMIN_DISCORD_IDS` に入っている管理者は、止めることも削除することもできない。
+
+### 同意画面の Turnstile
+
+`TURNSTILE_SITE_KEY` と `TURNSTILE_SECRET_KEY` の両方があるときだけ使う。どちらかがなければウィジェットを出さず、今までどおり押せる(ローカル開発向け)。
+
+- 画面: ウィジェットを同意のフォームに置き、「許可して続ける」は `disabled` で出す。確認が済むと `/assets/turnstile.js` が押せるようにし、期限切れや失敗でまた押せなくする。「やめる」はいつでも押せる
+- サーバー: 「許可」の POST で `cf-turnstile-response` を siteverify に送って確かめる(`src/turnstile.ts`)。ボタンを押せないようにするのはブラウザの中だけなので、通すかどうかはこの確認で決める。action が `consent` 以外のトークンは通さない
+- 失敗したら同意画面を 400 で出し直す。Cloudflare に接続できなければ 503。監査ログには `turnstile_failed` を残す
+- 同意済みのサービスへのログインと `prompt=none` では、同意画面を出さないので確かめない
 
 ### アクセス条件
 
@@ -60,6 +69,7 @@ src/
   oidc.tsx         discovery / authorize / token / userinfo / jwks / logout
   auth.tsx         Discord ログインとコールバック、アカウント画面
   admin.tsx        管理画面(クライアント、全体の条件、ユーザー)
+  turnstile.ts     同意画面の Turnstile の確認(siteverify)
   session.ts       PhosSSO のセッションと CSRF、Discord トークンの更新
   discord.ts       Discord API の呼び出し
   policy.ts        アクセス条件の判定(純粋関数)
@@ -87,6 +97,8 @@ docs/INTEGRATION_PROMPT.md   サービスに導入するときに LLM へ渡す�
 | `SIGNING_KEY` | secret | ID トークン署名用の RSA 秘密鍵(JWK の JSON)。`npm run keys` で作る |
 | `ENCRYPTION_KEY` | secret | Discord トークンを D1 に保存するときの AES-256 鍵(base64)。`npm run keys` で作る |
 | `ADMIN_DISCORD_IDS` | secret | 管理画面に入れる Discord ユーザー ID(カンマ区切り) |
+| `TURNSTILE_SITE_KEY` | secret | Cloudflare Turnstile のサイトキー。公開される値だが、コミットしないよう secret で入れる |
+| `TURNSTILE_SECRET_KEY` | secret | Cloudflare Turnstile のシークレットキー |
 
 Discord アプリのリダイレクト URI には `https://sso.phosprism.com/callback` を登録する。ローカルでは `http://localhost:8787/callback`。
 

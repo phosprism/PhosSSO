@@ -1,5 +1,5 @@
 // design.md の値をそのまま使う。値を増やすときは design.md も直す。
-export const CSS_VERSION = "9";
+export const CSS_VERSION = "10";
 
 export const css = /* css */ `
 :root {
@@ -89,6 +89,10 @@ p { margin: 0; }
 .btn-danger:hover { background: #2a1d21; }
 .btn-sm { height: 32px; padding: 0 12px; font-size: 14px; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
+.human-check { display: grid; gap: 8px; margin-top: 32px; }
+.human-check + .actions { margin-top: 20px; }
+.cf-turnstile { min-height: 65px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 form.inline { display: inline; margin: 0; }
 

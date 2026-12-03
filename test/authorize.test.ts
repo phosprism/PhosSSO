@@ -188,3 +188,105 @@ describe("Discord のレート制限", () => {
     expect(res.headers.get("location")).toMatch(/^\/login\?return_to=/);
   });
 });
+
+describe("同意画面の Turnstile", () => {
+  const SITEVERIFY = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+  let verifyBodies: URLSearchParams[];
+
+  /** Discord は参加している結果を返し、siteverify は verify() の応答を返す */
+  function mockAll(verify: () => Response | Promise<Response>) {
+    verifyBodies = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url === SITEVERIFY) {
+          verifyBodies.push(new URLSearchParams(String(init?.body)));
+          return verify();
+        }
+        if (url.startsWith("https://discord.com/api/")) {
+          discordCalls.push(new URL(url).pathname);
+          return memberOk();
+        }
+        throw new Error(`unexpected fetch ${url}`);
+      }),
+    );
+  }
+  const verified = (extra: Record<string, unknown> = {}) => () => new Response(JSON.stringify({ success: true, action: "consent", ...extra }));
+
+  async function post(fields: Record<string, string>) {
+    const body = query({ csrf: "csrf-token", ...fields });
+    return app().request(
+      "/authorize",
+      { method: "POST", headers: { ...cookie, "Content-Type": "application/x-www-form-urlencoded", "CF-Connecting-IP": "203.0.113.5" }, body },
+      env,
+    );
+  }
+  const consents = () => (db.prepare("SELECT COUNT(*) AS n FROM consents").get() as { n: number }).n;
+
+  beforeEach(() => {
+    env.TURNSTILE_SITE_KEY = "test-site-key";
+    env.TURNSTILE_SECRET_KEY = "test-secret-key";
+  });
+
+  it("同意画面にウィジェットを出し、確認が済むまで「許可して続ける」を押せない", async () => {
+    mockAll(verified());
+    const html = await (await getAuthorize()).text();
+    expect(html).toContain('data-sitekey="test-site-key"');
+    expect(html).toContain("https://challenges.cloudflare.com/turnstile/v0/api.js");
+    expect(html).toMatch(/<button[^>]*value="allow"[^>]*disabled/);
+    expect(html).not.toMatch(/<button[^>]*value="deny"[^>]*disabled/);
+  });
+
+  it("確認が通れば認可コードを発行する。シークレットと IP を送る", async () => {
+    mockAll(verified());
+    const res = await post({ decision: "allow", "cf-turnstile-response": "tok" });
+    expect(res.status).toBe(302);
+    expect(new URL(res.headers.get("location")!).searchParams.get("code")).toBeTruthy();
+    expect(Object.fromEntries(verifyBodies[0]!.entries())).toEqual({ secret: "test-secret-key", response: "tok", remoteip: "203.0.113.5" });
+  });
+
+  it("トークンがない、または確認に失敗したら、許可しない", async () => {
+    mockAll(() => new Response(JSON.stringify({ success: false, "error-codes": ["invalid-input-response"] })));
+    const none = await post({ decision: "allow" });
+    expect(none.status).toBe(400);
+    expect(verifyBodies).toHaveLength(0); // トークンがなければ問い合わせない
+    const bad = await post({ decision: "allow", "cf-turnstile-response": "bad" });
+    expect(bad.status).toBe(400);
+    expect(await bad.text()).toContain("人による操作かを確認できませんでした");
+    expect(consents()).toBe(0);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM auth_codes").get()).toEqual({ n: 0 });
+    expect(db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE event = 'turnstile_failed'").get()).toEqual({ n: 2 });
+  });
+
+  it("別の画面の action で取ったトークンは通さない", async () => {
+    mockAll(verified({ action: "login" }));
+    expect((await post({ decision: "allow", "cf-turnstile-response": "tok" })).status).toBe(400);
+  });
+
+  it("Cloudflare に接続できなければ 503 で、許可しない", async () => {
+    mockAll(() => new Response("oops", { status: 500 }));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await post({ decision: "allow", "cf-turnstile-response": "tok" });
+    expect(res.status).toBe(503);
+    expect(await res.text()).toContain("Cloudflare の確認サービスに接続できませんでした");
+    expect(consents()).toBe(0);
+    vi.restoreAllMocks();
+  });
+
+  it("「やめる」は確認なしでサービスへ戻す", async () => {
+    mockAll(verified());
+    const res = await post({ decision: "deny" });
+    expect(res.status).toBe(302);
+    expect(new URL(res.headers.get("location")!).searchParams.get("error")).toBe("access_denied");
+    expect(verifyBodies).toHaveLength(0);
+  });
+
+  it("キーがなければウィジェットを出さず、今までどおり押せる", async () => {
+    delete env.TURNSTILE_SECRET_KEY;
+    mockAll(verified());
+    const html = await (await getAuthorize()).text();
+    expect(html).not.toContain("cf-turnstile");
+    expect(html).not.toMatch(/<button[^>]*value="allow"[^>]*disabled/);
+  });
+});
