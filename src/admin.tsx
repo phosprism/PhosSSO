@@ -890,7 +890,7 @@ const UserDetail: FC<
       <form class="card op-row" method="post" action={`/admin/users/${user.id}/signout`}>
         <input type="hidden" name="csrf" value={csrf} />
         <p class="text-2">
-          PhosSSO のログイン状態と、サービスに渡したアクセストークンを消します。サービス側で保っているログイン状態は、そのサービスの期限まで残ります。
+          PhosSSO のログイン状態と、サービスに渡したアクセストークンを消します。各サービスのログイン状態は、そのサービスの期限まで残ります。
         </p>
         <button class="btn btn-secondary" type="submit">
           ログアウトさせる
@@ -913,7 +913,7 @@ const UserDetail: FC<
         <form class="card form danger-zone op-gap" method="post" action={`/admin/users/${user.id}/disable`}>
           <input type="hidden" name="csrf" value={csrf} />
           <p class="text-2">
-            止めると PhosSSO にログインできなくなり、参加条件を満たしていても、どのサービスにも入れなくなります。ログイン中のセッションと発行済みのトークンもすぐに消します。
+            止めると PhosSSO にログインできなくなり、参加条件を満たしていても、どのサービスも使えなくなります。ログイン中のセッションと発行済みのトークンもすぐに消します。
           </p>
           <div class="field">
             <label for="note">理由(管理者向けのメモ)</label>
