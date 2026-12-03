@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { AppEnv } from "./env";
 import { isAdmin, now } from "./env";
-import { audit, listConsents, revokeConsent, upsertUser } from "./db";
+import { audit, getUser, listConsents, revokeConsent, upsertUser } from "./db";
 import { randomToken } from "./crypto";
 import { DiscordRateLimitError, discordAuthorizeUrl, exchangeCode, fetchUser } from "./discord";
 import { checkCsrf, createSession, destroySession, safeReturnTo } from "./session";
@@ -52,6 +52,13 @@ auth.get("/callback", async (c) => {
     );
   }
   await upsertUser(c.env, du);
+  if ((await getUser(c.env, du.id))?.disabled_at) {
+    await audit(c.env, "login_blocked", { userId: du.id });
+    return c.html(
+      <ErrorPage {...base} heading="このアカウントではログインできません" message="PhosSSO の管理者が、このアカウントの利用を止めています。心当たりがない場合は、管理者に連絡してください。" />,
+      403,
+    );
+  }
   await createSession(c, du.id, tokens);
   await audit(c.env, "login", { userId: du.id });
   return c.redirect(safeReturnTo(state.return_to));

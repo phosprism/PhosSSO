@@ -128,6 +128,68 @@ export async function upsertUser(env: Env, u: { id: string; username: string; gl
     .run();
 }
 
+// ---- ユーザー管理 ----
+
+export type UserListRow = UserRow & { consent_count: number; session_count: number };
+
+/** 管理画面の一覧。q は ID の完全一致か、ユーザー名・表示名の部分一致 */
+export async function listUsers(env: Env, q: string, limit = 100): Promise<UserListRow[]> {
+  const t = now();
+  const like = `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+  const { results } = await env.DB.prepare(
+    `SELECT u.*,
+       (SELECT COUNT(*) FROM consents c WHERE c.user_id = u.id) AS consent_count,
+       (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?) AS session_count
+     FROM users u
+     WHERE ? = '' OR u.id = ? OR u.username LIKE ? ESCAPE '\\' OR u.global_name LIKE ? ESCAPE '\\'
+     ORDER BY u.last_login_at DESC LIMIT ?`,
+  )
+    .bind(t, q, q, like, like, limit)
+    .all<UserListRow>();
+  return results;
+}
+
+export async function countUsers(env: Env): Promise<{ total: number; disabled: number }> {
+  const r = await env.DB.prepare("SELECT COUNT(*) AS total, COUNT(disabled_at) AS disabled FROM users").first<{ total: number; disabled: number }>();
+  return r ?? { total: 0, disabled: 0 };
+}
+
+export async function countActiveSessions(env: Env, userId: string): Promise<number> {
+  const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ? AND expires_at > ?").bind(userId, now()).first<{ n: number }>();
+  return r?.n ?? 0;
+}
+
+/** PhosSSO のセッションと、サービスに渡したアクセストークン、使われていない認可コードを消す */
+function signOutStatements(env: Env, userId: string) {
+  return [
+    env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
+    env.DB.prepare("DELETE FROM access_tokens WHERE user_id = ?").bind(userId),
+    env.DB.prepare("DELETE FROM auth_codes WHERE user_id = ? AND used = 0").bind(userId),
+  ];
+}
+
+export async function signOutUser(env: Env, userId: string) {
+  await env.DB.batch(signOutStatements(env, userId));
+}
+
+/** 利用を止める。ログイン中のセッションと発行済みのトークンも消す */
+export async function disableUser(env: Env, userId: string, note: string) {
+  await env.DB.batch([env.DB.prepare("UPDATE users SET disabled_at = ?, disabled_note = ? WHERE id = ?").bind(now(), note, userId), ...signOutStatements(env, userId)]);
+}
+
+export async function enableUser(env: Env, userId: string) {
+  await env.DB.prepare("UPDATE users SET disabled_at = NULL, disabled_note = '' WHERE id = ?").bind(userId).run();
+}
+
+/** ユーザーの記録を消す。セッションと同意は外部キーで一緒に消える。監査ログは残す */
+export async function deleteUser(env: Env, userId: string) {
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM access_tokens WHERE user_id = ?").bind(userId),
+    env.DB.prepare("DELETE FROM auth_codes WHERE user_id = ?").bind(userId),
+    env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId),
+  ]);
+}
+
 // ---- 同意 ----
 
 export type ConsentRow = { client_id: string; scope: string; granted_at: number; last_used_at: number; name: string; home_url: string };
@@ -184,6 +246,17 @@ export async function recentAudit(env: Env, limit = 50): Promise<AuditRow[]> {
      ORDER BY a.id DESC LIMIT ?`,
   )
     .bind(limit)
+    .all<AuditRow>();
+  return results;
+}
+
+export async function userAudit(env: Env, userId: string, limit = 30): Promise<AuditRow[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT a.*, u.username, c.name AS client_name FROM audit_log a
+     LEFT JOIN users u ON u.id = a.user_id LEFT JOIN clients c ON c.id = a.client_id
+     WHERE a.user_id = ? ORDER BY a.id DESC LIMIT ?`,
+  )
+    .bind(userId, limit)
     .all<AuditRow>();
   return results;
 }

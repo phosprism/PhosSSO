@@ -1,10 +1,21 @@
 import { Hono, type Context } from "hono";
 import type { FC } from "hono/jsx";
-import type { AppEnv } from "./env";
+import type { AppEnv, Env, UserRow } from "./env";
 import { isAdmin } from "./env";
 import {
   audit,
+  countActiveSessions,
+  countUsers,
   deleteClient,
+  deleteUser,
+  disableUser,
+  enableUser,
+  getUser,
+  listConsents,
+  listUsers,
+  revokeConsent,
+  signOutUser,
+  userAudit,
   getClient,
   getSettings,
   insertClient,
@@ -15,6 +26,8 @@ import {
   updateClient,
   type AuditRow,
   type Client,
+  type ConsentRow,
+  type UserListRow,
   type ClientInput,
   type Settings,
 } from "./db";
@@ -25,6 +38,7 @@ import { Layout } from "./views/layout";
 import { formatTime } from "./views/pass";
 import { IconPlus } from "./views/icons";
 import { CopyBlock, CopyValue } from "./views/copy";
+import { avatarUrl, displayName } from "./discord";
 
 export const admin = new Hono<AppEnv>();
 
@@ -187,15 +201,108 @@ admin.post("/admin/clients/:id/delete", async (c) => {
   return c.redirect("/admin/");
 });
 
+// ---- ユーザー ----
+
+/** 自分自身と ADMIN_DISCORD_IDS の管理者は、止めたり削除したりできない(管理画面に入れなくなるのを防ぐ) */
+function protectedUser(env: Env, actorId: string, targetId: string) {
+  return actorId === targetId || isAdmin(env, targetId);
+}
+
+const byAdmin = (c: Context<AppEnv>) => `管理者: ${c.get("session")!.user.username}`;
+
+admin.get("/admin/users", async (c) => {
+  const q = (c.req.query("q") ?? "").trim().slice(0, 100);
+  const [users, counts] = await Promise.all([listUsers(c.env, q), countUsers(c.env)]);
+  return c.html(<UserList c={c} users={users} q={q} total={counts.total} disabled={counts.disabled} />);
+});
+
+async function renderUser(c: Context<AppEnv>, id: string, opts: { flash?: string; error?: string } = {}, status: 200 | 400 = 200) {
+  const user = await getUser(c.env, id);
+  if (!user) return c.notFound();
+  const [consents, sessions, log] = await Promise.all([listConsents(c.env, id), countActiveSessions(c.env, id), userAudit(c.env, id, 30)]);
+  const s = c.get("session")!;
+  return c.html(
+    <UserDetail c={c} user={user} consents={consents} sessions={sessions} log={log} csrf={s.csrf} locked={protectedUser(c.env, s.user.id, id)} {...opts} />,
+    status,
+  );
+}
+
+const USER_FLASH: Record<string, string> = {
+  signed_out: "ログアウトさせました",
+  disabled: "利用を止めました",
+  enabled: "利用を再開しました",
+  revoked: "サービスの許可を取り消しました",
+};
+
+admin.get("/admin/users/:id", (c) => renderUser(c, c.req.param("id"), { flash: USER_FLASH[c.req.query("done") ?? ""] }));
+
+admin.post("/admin/users/:id/signout", async (c) => {
+  const id = c.req.param("id");
+  if (!(await getUser(c.env, id))) return c.notFound();
+  await signOutUser(c.env, id);
+  await audit(c.env, "user_signed_out", { userId: id, detail: byAdmin(c) });
+  return c.redirect(`/admin/users/${id}?done=signed_out`);
+});
+
+admin.post("/admin/users/:id/disable", async (c) => {
+  const id = c.req.param("id");
+  if (!(await getUser(c.env, id))) return c.notFound();
+  if (protectedUser(c.env, c.get("session")!.user.id, id)) return renderUser(c, id, { error: "管理者のアカウントは止められません" }, 400);
+  const body = await c.req.parseBody();
+  const note = typeof body.note === "string" ? body.note.trim().slice(0, 200) : "";
+  await disableUser(c.env, id, note);
+  await audit(c.env, "user_disabled", { userId: id, detail: note ? `${byAdmin(c)} / ${note}` : byAdmin(c) });
+  return c.redirect(`/admin/users/${id}?done=disabled`);
+});
+
+admin.post("/admin/users/:id/enable", async (c) => {
+  const id = c.req.param("id");
+  if (!(await getUser(c.env, id))) return c.notFound();
+  await enableUser(c.env, id);
+  await audit(c.env, "user_enabled", { userId: id, detail: byAdmin(c) });
+  return c.redirect(`/admin/users/${id}?done=enabled`);
+});
+
+admin.post("/admin/users/:id/consents/:clientId/revoke", async (c) => {
+  const id = c.req.param("id");
+  const clientId = c.req.param("clientId");
+  if (!(await getUser(c.env, id))) return c.notFound();
+  await revokeConsent(c.env, id, clientId);
+  await audit(c.env, "consent_revoked", { userId: id, clientId, detail: byAdmin(c) });
+  return c.redirect(`/admin/users/${id}?done=revoked`);
+});
+
+admin.post("/admin/users/:id/delete", async (c) => {
+  const id = c.req.param("id");
+  const user = await getUser(c.env, id);
+  if (!user) return c.notFound();
+  if (protectedUser(c.env, c.get("session")!.user.id, id)) return renderUser(c, id, { error: "管理者のアカウントは削除できません" }, 400);
+  const body = await c.req.parseBody();
+  if (body.confirm_name !== user.username) return renderUser(c, id, { error: "確認のためのユーザー名が一致しません" }, 400);
+  await deleteUser(c.env, id);
+  await audit(c.env, "user_deleted", { userId: id, detail: `${user.username} / ${byAdmin(c)}` });
+  return c.redirect("/admin/users");
+});
+
 // ---- 画面 ----
 
 type Ctx = { c: Context<AppEnv> };
 
-const AdminLayout: FC<Ctx & { title: string; children?: any }> = ({ c, title, children }) => {
+const AdminLayout: FC<Ctx & { title: string; tab?: "services" | "users"; children?: any }> = ({ c, title, tab = "services", children }) => {
   const s = c.get("session")!;
   return (
     <Layout title={title} user={s.user} admin current="admin">
-      <div class="shell">{children}</div>
+      <div class="shell">
+        <nav class="subnav" aria-label="管理">
+          <a class="subnav-link" href="/admin/" aria-current={tab === "services" ? "page" : undefined}>
+            サービスと設定
+          </a>
+          <a class="subnav-link" href="/admin/users" aria-current={tab === "users" ? "page" : undefined}>
+            ユーザー
+          </a>
+        </nav>
+        {children}
+      </div>
     </Layout>
   );
 };
@@ -224,7 +331,14 @@ const EVENT_LABELS: Record<string, string> = {
   secret_rotated: "シークレット再発行",
   session_secret_generated: "SESSION_SECRET 生成",
   settings_updated: "設定変更",
+  login_blocked: "停止中のログイン",
+  user_signed_out: "強制ログアウト",
+  user_disabled: "利用を停止",
+  user_enabled: "利用を再開",
+  user_deleted: "ユーザー削除",
 };
+
+const ALERT_EVENTS = new Set(["authorize_denied", "code_replay", "login_blocked", "user_disabled", "user_deleted"]);
 
 const AdminHome: FC<Ctx & { clients: Client[]; settings: Settings; log: AuditRow[]; csrf: string; flash?: string; errors?: string[] }> = ({ c, clients, settings, log, csrf, flash, errors }) => (
   <AdminLayout c={c} title="管理">
@@ -331,10 +445,10 @@ const AdminHome: FC<Ctx & { clients: Client[]; settings: Settings; log: AuditRow
                 <tr>
                   <td class="mono num muted">{formatTime(r.at)}</td>
                   <td>
-                    <span class={`dot ${r.event === "authorize_denied" || r.event === "code_replay" ? "dot-ng" : "dot-idle"}`} />
+                    <span class={`dot ${ALERT_EVENTS.has(r.event) ? "dot-ng" : "dot-idle"}`} />
                     {EVENT_LABELS[r.event] ?? r.event}
                   </td>
-                  <td class="text-2">{r.username ?? <span class="mono muted">{r.user_id ?? ""}</span>}</td>
+                  <td class="text-2">{r.username && r.user_id ? <a href={`/admin/users/${r.user_id}`}>{r.username}</a> : <span class="mono muted">{r.user_id ?? ""}</span>}</td>
                   <td class="text-2">{r.client_name ?? ""}</td>
                   <td class="mono muted">{r.detail}</td>
                 </tr>
@@ -594,5 +708,283 @@ const ClientDetail: FC<
         </div>
       </form>
     </section>
+  </AdminLayout>
+);
+
+// ---- ユーザーの画面 ----
+
+const UserStatus: FC<{ user: UserRow; sessions?: number }> = ({ user, sessions }) =>
+  user.disabled_at ? (
+    <span>
+      <span class="dot dot-ng" />
+      停止中
+    </span>
+  ) : (
+    <span>
+      <span class="dot dot-ok" />
+      利用中{sessions ? <span class="muted">(ログイン中)</span> : null}
+    </span>
+  );
+
+const UserList: FC<Ctx & { users: UserListRow[]; q: string; total: number; disabled: number }> = ({ c, users, q, total, disabled }) => (
+  <AdminLayout c={c} title="ユーザー" tab="users">
+    <div class="page-head">
+      <div>
+        <h1 class="title">ユーザー</h1>
+        <p>PhosSSO にログインしたことのある人です。利用を止めると、どのサービスにもログインできなくなります。</p>
+      </div>
+    </div>
+
+    <form class="search" method="get" action="/admin/users" role="search">
+      <input class="input" type="search" name="q" value={q} placeholder="ユーザー名、表示名、Discord ID" aria-label="ユーザーを探す" />
+      <button class="btn btn-secondary" type="submit">
+        探す
+      </button>
+      {q && (
+        <a class="btn btn-ghost" href="/admin/users">
+          条件を消す
+        </a>
+      )}
+    </form>
+
+    <section class="block">
+      <div class="block-head">
+        <h2 class="h2">{q ? `「${q}」の結果` : "最近ログインした順"}</h2>
+        <span class="mono muted num">
+          {q ? `${users.length} 人` : `全 ${total} 人、停止中 ${disabled} 人`}
+        </span>
+      </div>
+      <div class="table-wrap">
+        {users.length === 0 ? (
+          <div class="empty">{q ? "当てはまるユーザーはいません" : "まだユーザーがいません"}</div>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>ユーザー</th>
+                <th>状態</th>
+                <th>許可したサービス</th>
+                <th>最後のログイン</th>
+                <th>Discord ID</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((u) => (
+                <tr>
+                  <td>
+                    <a class="user-cell" href={`/admin/users/${u.id}`}>
+                      <img class="avatar avatar-sm" src={avatarUrl(u, 64)} alt="" width="28" height="28" loading="lazy" />
+                      <span>
+                        {displayName(u)}
+                        <span class="mono muted user-handle">@{u.username}</span>
+                      </span>
+                    </a>
+                  </td>
+                  <td class="text-2">
+                    <UserStatus user={u} sessions={u.session_count} />
+                  </td>
+                  <td class="mono num text-2">{u.consent_count}</td>
+                  <td class="mono num muted">{formatTime(u.last_login_at)}</td>
+                  <td class="mono muted">{u.id}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+      {!q && users.length < total && <p class="hint table-note">最近の {users.length} 人を表示しています。ほかの人は名前か ID で探してください</p>}
+    </section>
+  </AdminLayout>
+);
+
+const UserDetail: FC<
+  Ctx & { user: UserRow; consents: ConsentRow[]; sessions: number; log: AuditRow[]; csrf: string; locked: boolean; flash?: string; error?: string }
+> = ({ c, user, consents, sessions, log, csrf, locked, flash, error }) => (
+  <AdminLayout c={c} title={displayName(user)} tab="users">
+    <div class="page-head">
+      <div class="user-head">
+        <img class="avatar" src={avatarUrl(user, 128)} alt="" width="48" height="48" />
+        <div>
+          <h1 class="title">{displayName(user)}</h1>
+          <p>
+            <span class="mono">@{user.username}</span>
+            <span class="muted"> / </span>
+            <UserStatus user={user} sessions={sessions} />
+          </p>
+        </div>
+      </div>
+    </div>
+    {flash && <div class="flash">{flash}</div>}
+    {error && <Errors errors={[error]} />}
+
+    <section class="block card">
+      <dl class="kv">
+        <dt>Discord ID</dt>
+        <dd>
+          <CopyValue id="copy-user-id" value={user.id} label="Discord ID" />
+        </dd>
+        <dt>最初のログイン</dt>
+        <dd class="mono num">{formatTime(user.created_at)}</dd>
+        <dt>最後のログイン</dt>
+        <dd class="mono num">{formatTime(user.last_login_at)}</dd>
+        <dt>ログイン中のセッション</dt>
+        <dd class="mono num">{sessions} 件</dd>
+        {user.disabled_at && (
+          <>
+            <dt>止めた日時</dt>
+            <dd class="mono num">{formatTime(user.disabled_at)}</dd>
+            <dt>止めた理由</dt>
+            <dd>{user.disabled_note || <span class="muted">記録なし</span>}</dd>
+          </>
+        )}
+      </dl>
+    </section>
+
+    <section class="block">
+      <div class="block-head">
+        <h2 class="h2">許可したサービス</h2>
+        <span class="mono muted num">{consents.length} 件</span>
+      </div>
+      <div class="table-wrap">
+        {consents.length === 0 ? (
+          <div class="empty">まだどのサービスも許可していません</div>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>サービス</th>
+                <th>許可した日時</th>
+                <th>最後に使った日時</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {consents.map((cs) => (
+                <tr>
+                  <td>
+                    <a href={`/admin/clients/${cs.client_id}`}>{cs.name}</a>
+                  </td>
+                  <td class="mono num muted">{formatTime(cs.granted_at)}</td>
+                  <td class="mono num muted">{formatTime(cs.last_used_at)}</td>
+                  <td class="cell-action">
+                    <form class="inline" method="post" action={`/admin/users/${user.id}/consents/${cs.client_id}/revoke`}>
+                      <input type="hidden" name="csrf" value={csrf} />
+                      <button class="btn btn-ghost btn-sm" type="submit">
+                        取り消す
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+      <p class="hint table-note">取り消すと、次にそのサービスへログインするときに同意画面が出ます。発行済みのアクセストークンも使えなくなります</p>
+    </section>
+
+    <section class="block">
+      <div class="block-head">
+        <h2 class="h2">操作</h2>
+      </div>
+      <form class="card op-row" method="post" action={`/admin/users/${user.id}/signout`}>
+        <input type="hidden" name="csrf" value={csrf} />
+        <p class="text-2">
+          PhosSSO のログイン状態と、サービスに渡したアクセストークンを消します。サービス側で保っているログイン状態は、そのサービスの期限まで残ります。
+        </p>
+        <button class="btn btn-secondary" type="submit">
+          ログアウトさせる
+        </button>
+      </form>
+
+      {locked ? (
+        <div class="card op-row">
+          <p class="text-2">管理者のアカウントは、ここから止めたり削除したりできません。管理者を外すときは ADMIN_DISCORD_IDS を変えます。</p>
+        </div>
+      ) : user.disabled_at ? (
+        <form class="card op-row" method="post" action={`/admin/users/${user.id}/enable`}>
+          <input type="hidden" name="csrf" value={csrf} />
+          <p class="text-2">再開すると、次のログインから通常どおり使えます。サービスごとの参加条件はそのまま判定します。</p>
+          <button class="btn btn-secondary" type="submit">
+            利用を再開する
+          </button>
+        </form>
+      ) : (
+        <form class="card form danger-zone op-gap" method="post" action={`/admin/users/${user.id}/disable`}>
+          <input type="hidden" name="csrf" value={csrf} />
+          <p class="text-2">
+            止めると PhosSSO にログインできなくなり、参加条件を満たしていても、どのサービスにも入れなくなります。ログイン中のセッションと発行済みのトークンもすぐに消します。
+          </p>
+          <div class="field">
+            <label for="note">理由(管理者向けのメモ)</label>
+            <input class="input" id="note" name="note" maxlength={200} autocomplete="off" />
+          </div>
+          <div class="form-foot">
+            <button class="btn btn-danger" type="submit">
+              利用を止める
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+
+    <section class="block">
+      <div class="block-head">
+        <h2 class="h2">記録</h2>
+        <span class="mono muted">直近 30 件</span>
+      </div>
+      <div class="table-wrap">
+        {log.length === 0 ? (
+          <div class="empty">まだ記録がありません</div>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>日時</th>
+                <th>出来事</th>
+                <th>サービス</th>
+                <th>詳細</th>
+              </tr>
+            </thead>
+            <tbody>
+              {log.map((r) => (
+                <tr>
+                  <td class="mono num muted">{formatTime(r.at)}</td>
+                  <td>
+                    <span class={`dot ${ALERT_EVENTS.has(r.event) ? "dot-ng" : "dot-idle"}`} />
+                    {EVENT_LABELS[r.event] ?? r.event}
+                  </td>
+                  <td class="text-2">{r.client_name ?? ""}</td>
+                  <td class="muted">{r.detail}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </section>
+
+    {!locked && (
+      <section class="block">
+        <div class="block-head">
+          <h2 class="h2">削除</h2>
+        </div>
+        <form class="card form danger-zone" method="post" action={`/admin/users/${user.id}/delete`}>
+          <input type="hidden" name="csrf" value={csrf} />
+          <p class="text-2">
+            ユーザーの記録と、許可したサービスの記録を消します。元に戻せません。次に Discord でログインすると、新しいユーザーとして作られます。ログインさせたくないときは、削除ではなく利用を止めてください。
+          </p>
+          <div class="field">
+            <label for="confirm_name">確認のため、ユーザー名「{user.username}」を入力してください</label>
+            <input class="input mono" id="confirm_name" name="confirm_name" autocomplete="off" />
+          </div>
+          <div class="form-foot">
+            <button class="btn btn-danger" type="submit">
+              削除する
+            </button>
+          </div>
+        </form>
+      </section>
+    )}
   </AdminLayout>
 );

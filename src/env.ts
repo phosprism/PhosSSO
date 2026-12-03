@@ -15,6 +15,9 @@ export type UserRow = {
   avatar: string | null;
   created_at: number;
   last_login_at: number;
+  /** 管理者が利用を止めた日時。NULL なら利用できる */
+  disabled_at: number | null;
+  disabled_note: string;
 };
 
 export type Session = {

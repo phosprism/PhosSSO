@@ -359,7 +359,7 @@ oidc.post("/token", async (c) => {
   }
 
   const user = await getUser(env, row.user_id);
-  if (!user) return tokenError(c, "invalid_grant", "user not found");
+  if (!user || user.disabled_at) return tokenError(c, "invalid_grant", "user not found or disabled");
   const scope = row.scope.split(" ");
   const roles = JSON.parse(row.roles) as string[];
 
@@ -415,7 +415,7 @@ async function userinfo(c: Context<AppEnv>) {
     .first<{ user_id: string; scope: string; roles: string }>();
   if (!row) return fail();
   const user = await getUser(c.env, row.user_id);
-  if (!user) return fail();
+  if (!user || user.disabled_at) return fail();
   return c.json({ sub: user.id, ...userClaims(user, row.scope.split(" "), JSON.parse(row.roles)) });
 }
 oidc.get("/userinfo", userinfo);

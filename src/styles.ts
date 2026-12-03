@@ -1,5 +1,5 @@
 // design.md の値をそのまま使う。値を増やすときは design.md も直す。
-export const CSS_VERSION = "7";
+export const CSS_VERSION = "8";
 
 export const css = /* css */ `
 :root {
@@ -210,6 +210,22 @@ td a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .danger-zone { border-color: rgba(229, 72, 77, 0.25); }
 .flash { padding: 12px 16px; border-radius: 8px; background: var(--raised); border: 1px solid var(--line-strong); font-size: 14px; margin-top: 24px; }
 .flash-ng { color: var(--ng); }
+.subnav { display: flex; gap: 4px; padding-top: 32px; border-bottom: 1px solid var(--line); }
+.subnav-link { padding: 8px 12px; margin-bottom: -1px; font-size: 14px; color: var(--text-2); text-decoration: none; border-bottom: 2px solid transparent; transition: color 140ms var(--ease), border-color 140ms var(--ease); }
+.subnav-link:hover { color: var(--text); }
+.subnav-link[aria-current="page"] { color: var(--text); border-bottom-color: var(--text); }
+.subnav + .page-head { padding-top: 32px; }
+.search { display: flex; gap: 12px; max-width: 560px; }
+.search .input { flex: 1; }
+.user-cell { display: inline-flex; align-items: center; gap: 12px; color: var(--text); }
+.user-handle { display: block; font-size: 12px; }
+.user-head { display: flex; align-items: center; gap: 16px; }
+.avatar-sm { width: 28px; height: 28px; }
+.table-note { margin-top: 12px; }
+.cell-action { text-align: right; width: 1%; white-space: nowrap; }
+.op-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.op-row + .op-row, .op-row + .op-gap { margin-top: 12px; }
+.op-row p { flex: 1; min-width: 240px; }
 .tag { display: inline-block; padding: 0 8px; border-radius: 6px; background: var(--raised); border: 1px solid var(--line); font-size: 12px; color: var(--text-2); line-height: 22px; }
 
 /* 開発者向け */

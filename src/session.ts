@@ -21,7 +21,7 @@ export async function loadSession(c: Context<AppEnv>): Promise<Session | null> {
   const idHash = await sha256Hex(raw);
   const row = await c.env.DB.prepare(
     `SELECT s.id_hash, s.csrf, s.discord_token, s.expires_at, u.* FROM sessions s JOIN users u ON u.id = s.user_id
-     WHERE s.id_hash = ? AND s.expires_at > ?`,
+     WHERE s.id_hash = ? AND s.expires_at > ? AND u.disabled_at IS NULL`,
   )
     .bind(idHash, now())
     .first<UserRow & { id_hash: string; csrf: string; discord_token: string; expires_at: number }>();
@@ -31,7 +31,7 @@ export async function loadSession(c: Context<AppEnv>): Promise<Session | null> {
     csrf: row.csrf,
     discordToken: row.discord_token,
     expiresAt: row.expires_at,
-    user: { id: row.id, username: row.username, global_name: row.global_name, avatar: row.avatar, created_at: row.created_at, last_login_at: row.last_login_at },
+    user: { id: row.id, username: row.username, global_name: row.global_name, avatar: row.avatar, created_at: row.created_at, last_login_at: row.last_login_at, disabled_at: row.disabled_at, disabled_note: row.disabled_note },
   };
 }
 
