@@ -1,0 +1,107 @@
+# PhosSSO
+
+Discord アカウントでログインする SSO。サービスごとに Discord アプリを作らなくても、PhosSSO に登録するだけで「Discord でログイン」を付けられるようにする。
+
+- 本番: https://sso.phosprism.com (Cloudflare Workers、カスタムドメイン)
+- リポジトリ: https://github.com/kudaken0/PhosSSO (public)
+- デザインの方針は [design.md](design.md) にある。画面を変更する前に読む
+
+## 仕組み
+
+PhosSSO は OpenID Connect のプロバイダーとして動き、上流の認証に Discord OAuth2 を使う。各サービスは普通の OIDC クライアントとして PhosSSO につなぐ。
+
+```
+サービス --(OIDC: authorize / token / userinfo)--> PhosSSO --(OAuth2)--> Discord
+```
+
+1. サービスが `/authorize` にリダイレクトする
+2. PhosSSO にセッションがなければ Discord のログインへ送る(scope は `identify guilds.members.read`)
+3. ログイン後、アクセス条件を判定する(下記)。満たさなければ理由を表示して止める
+4. 初回だけ同意画面を出し、認可コードを発行してサービスへ戻す
+5. サービスは `/token` で ID トークン(RS256)とアクセストークンを受け取る
+
+### アクセス条件
+
+条件は2段で、どちらも満たしたときだけ通す。
+
+- 全体の条件: 管理画面の「設定」で決める Discord サーバーに参加していること。未設定なら判定しない
+- サービスごとの条件: クライアントごとに次を設定できる。空の項目は判定しない
+  - `guild_id`: このサーバーに参加していること
+  - `role_ids`: 上のサーバー(未設定なら全体のサーバー)で、どれか1つのロールを持っていること
+  - `allowed_user_ids`: この Discord ユーザー ID のどれかであること
+
+サーバー参加の判定は `/authorize` のたびに Discord API (`GET /users/@me/guilds/{guild_id}/member`) で確かめる。キャッシュしないので、サーバーを抜けた人は次のログインから通らなくなる。判定の実装は `src/policy.ts` にまとめてある。
+
+## 技術構成
+
+- Cloudflare Workers + Hono(JSX でサーバーレンダリング、クライアント JS なし)
+- D1: ユーザー、セッション、クライアント、認可コード、アクセストークン、設定、監査ログ
+- jose: ID トークンの署名と JWKS
+- TypeScript、テストは vitest
+
+```
+src/
+  index.tsx        ルーティング、セキュリティヘッダー、cron
+  oidc.tsx         discovery / authorize / token / userinfo / jwks / logout
+  auth.tsx         Discord ログインとコールバック、アカウント画面
+  admin.tsx        管理画面(クライアントと全体の条件)
+  session.ts       PhosSSO のセッションと CSRF、Discord トークンの更新
+  discord.ts       Discord API の呼び出し
+  policy.ts        アクセス条件の判定(純粋関数)
+  jwt.ts           ID トークンの署名と JWKS
+  crypto.ts        乱数、ハッシュ、AES-GCM、PKCE
+  db.ts            D1 のクエリ
+  styles.ts        CSS(design.md の値)
+  views/           画面(layout, pass, pages, docs, icons)
+migrations/        D1 のスキーマ
+test/              vitest の単体テスト
+scripts/gen-keys.mjs   署名鍵と暗号鍵の生成
+scripts/e2e-local.mjs  ローカルの wrangler dev に対する通しテスト
+docs/INTEGRATION_PROMPT.md   サービスに導入するときに LLM へ渡すプロンプト(/docs と /docs/prompt.md でも配信)
+```
+
+## 環境変数とシークレット
+
+| 名前 | 種類 | 内容 |
+| --- | --- | --- |
+| `ISSUER` | var | `https://sso.phosprism.com` |
+| `DISCORD_CLIENT_ID` | secret | Discord アプリのクライアント ID |
+| `DISCORD_CLIENT_SECRET` | secret | Discord アプリのクライアントシークレット |
+| `SIGNING_KEY` | secret | ID トークン署名用の RSA 秘密鍵(JWK の JSON)。`npm run keys` で作る |
+| `ENCRYPTION_KEY` | secret | Discord トークンを D1 に保存するときの AES-256 鍵(base64)。`npm run keys` で作る |
+| `ADMIN_DISCORD_IDS` | secret | 管理画面に入れる Discord ユーザー ID(カンマ区切り) |
+
+Discord アプリのリダイレクト URI には `https://sso.phosprism.com/callback` を登録する。ローカルでは `http://localhost:8787/callback`。
+
+ローカル開発では `.dev.vars` に同じ名前で書く(コミットしない)。
+
+## コマンド
+
+```bash
+npm install
+npm run keys                 # SIGNING_KEY と ENCRYPTION_KEY を生成して表示
+npm run db:migrate:local     # ローカル D1 にスキーマを適用
+npm run dev                  # wrangler dev
+npm test                     # vitest
+node scripts/e2e-local.mjs   # npm run dev を起動した状態で、OIDC のフローを通しで確かめる
+npm run typecheck
+```
+
+デプロイはリモートのコマンドで行う。
+
+```bash
+npx wrangler d1 migrations apply phossso --remote
+npx wrangler deploy
+npx wrangler secret put <NAME>
+```
+
+## 守ること
+
+- クライアントシークレット、セッション ID、認可コード、アクセストークンは SHA-256 のハッシュだけを D1 に保存する。平文は発行時に一度だけ返す
+- Discord のアクセストークンとリフレッシュトークンは AES-GCM で暗号化して保存する
+- `redirect_uri` は登録済みの値と完全一致で照合する。前方一致やワイルドカードは使わない
+- 認可コードは1回限り、60秒で失効。PKCE(S256)に対応し、シークレットのない公開クライアントでは必須にする
+- フォームはすべてセッションに紐づく CSRF トークンを確かめる
+- 管理画面は `ADMIN_DISCORD_IDS` に含まれるユーザーだけが開ける
+- 画面の文言は日本語。自然な日本語で書き、感嘆符や誇張表現は使わない(natural-japanese スキルの方針に従う)
+- 画面のデザインは design.md に従う。unslop スキルのチェックリストで確かめる

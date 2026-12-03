@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "phossso",
+  "main": "src/index.tsx",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "routes": [{ "pattern": "sso.phosprism.com", "custom_domain": true }],
+  "observability": { "enabled": true },
+  "triggers": { "crons": ["17 3 * * *"] },
+  "rules": [{ "type": "Text", "globs": ["**/*.md"], "fallthrough": true }],
+  "vars": {
+    "ISSUER": "https://sso.phosprism.com"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "phossso",
+      "database_id": "f46fe435-cd0b-419b-9939-ac9171e4c2b1",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

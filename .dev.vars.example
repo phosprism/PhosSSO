@@ -1,0 +1,7 @@
+ISSUER=http://localhost:8787
+DISCORD_CLIENT_ID=
+DISCORD_CLIENT_SECRET=
+# npm run keys の出力を貼る。SIGNING_KEY は JSON なのでシングルクォートで囲む
+SIGNING_KEY='{"kty":"RSA",...}'
+ENCRYPTION_KEY=
+ADMIN_DISCORD_IDS=
