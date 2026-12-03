@@ -24,6 +24,7 @@ import { isSnowflake, parseIdList } from "./policy";
 import { Layout } from "./views/layout";
 import { formatTime } from "./views/pass";
 import { IconPlus } from "./views/icons";
+import { CopyBlock, CopyValue } from "./views/copy";
 
 export const admin = new Hono<AppEnv>();
 
@@ -124,7 +125,7 @@ admin.post("/admin/clients", async (c) => {
   await insertClient(c.env, id, secret ? await sha256Hex(secret) : null, input);
   await audit(c.env, "client_created", { userId: c.get("session")!.user.id, clientId: id });
   const client = (await getClient(c.env, id))!;
-  return c.html(<ClientDetail c={c} client={client} csrf={c.get("session")!.csrf} newSecret={secret ?? undefined} created />);
+  return c.html(<ClientDetail c={c} client={client} csrf={c.get("session")!.csrf} newSecret={secret ?? undefined} newSessionSecret={newSessionSecret()} created />);
 });
 
 admin.get("/admin/clients/:id", async (c) => {
@@ -158,6 +159,19 @@ admin.post("/admin/clients/:id/secret", async (c) => {
   await setClientSecret(c.env, id, await sha256Hex(secret));
   await audit(c.env, "secret_rotated", { userId: c.get("session")!.user.id, clientId: id });
   return c.html(<ClientDetail c={c} client={(await getClient(c.env, id))!} csrf={c.get("session")!.csrf} newSecret={secret} />);
+});
+
+/** サービス側のセッション署名用の値。PhosSSO には保存しない */
+function newSessionSecret() {
+  return randomToken(32);
+}
+
+admin.post("/admin/clients/:id/session-secret", async (c) => {
+  const id = c.req.param("id");
+  const client = await getClient(c.env, id);
+  if (!client) return c.notFound();
+  await audit(c.env, "session_secret_generated", { userId: c.get("session")!.user.id, clientId: id });
+  return c.html(<ClientDetail c={c} client={client} csrf={c.get("session")!.csrf} newSessionSecret={newSessionSecret()} />);
 });
 
 admin.post("/admin/clients/:id/delete", async (c) => {
@@ -208,6 +222,7 @@ const EVENT_LABELS: Record<string, string> = {
   client_updated: "クライアント更新",
   client_deleted: "クライアント削除",
   secret_rotated: "シークレット再発行",
+  session_secret_generated: "SESSION_SECRET 生成",
   settings_updated: "設定変更",
 };
 
@@ -352,7 +367,7 @@ const ClientEditor: FC<Ctx & { csrf: string; values?: Partial<ClientInput>; clie
     <div class="page-head">
       <div>
         <h1 class="title">{clientId ? "サービスを編集" : "サービスを登録"}</h1>
-        <p>{clientId ? values.name : "登録すると client_id とシークレットを発行します。シークレットは一度しか表示しません。"}</p>
+        <p>{clientId ? values.name : "登録すると client_id、client_secret、サービス用の SESSION_SECRET を作ります。シークレットは一度しか表示しません。"}</p>
       </div>
     </div>
     <Errors errors={errors} />
@@ -443,11 +458,21 @@ const ClientEditor: FC<Ctx & { csrf: string; values?: Partial<ClientInput>; clie
   </AdminLayout>
 );
 
-const ClientDetail: FC<Ctx & { client: Client; csrf: string; newSecret?: string; created?: boolean; flash?: string; error?: string }> = ({
+function envBlock(issuer: string, client: Client, secret?: string, sessionSecret?: string) {
+  const lines = [`PHOSSSO_ISSUER=${issuer}`, `PHOSSSO_CLIENT_ID=${client.id}`];
+  if (secret) lines.push(`PHOSSSO_CLIENT_SECRET=${secret}`);
+  if (sessionSecret) lines.push(`SESSION_SECRET=${sessionSecret}`);
+  return lines.join("\n");
+}
+
+const ClientDetail: FC<
+  Ctx & { client: Client; csrf: string; newSecret?: string; newSessionSecret?: string; created?: boolean; flash?: string; error?: string }
+> = ({
   c,
   client,
   csrf,
   newSecret,
+  newSessionSecret,
   created,
   flash,
   error,
@@ -469,22 +494,47 @@ const ClientDetail: FC<Ctx & { client: Client; csrf: string; newSecret?: string;
     {flash && <div class="flash">{flash}</div>}
     {error && <Errors errors={[error]} />}
 
-    {newSecret && (
+    {(newSecret || newSessionSecret) && (
       <div class="secret-box block" role="status">
-        <h2 class="h2">{created ? "登録しました。シークレットを控えてください" : "新しいシークレットを発行しました"}</h2>
-        <p class="hint">この画面を閉じると、もう表示できません。{created ? "" : "古いシークレットは使えなくなりました。"}</p>
-        <input class="copy" readonly value={newSecret} aria-label="client_secret" />
+        <h2 class="h2">
+          {created ? "登録しました。次の値を控えてください" : newSecret ? "新しいシークレットを発行しました" : "新しい SESSION_SECRET を作りました"}
+        </h2>
+        <p class="hint">
+          この画面を閉じると、もう表示できません。
+          {newSecret && !created && "古いシークレットは使えなくなりました。"}
+          {newSessionSecret && "SESSION_SECRET はサービスのログイン状態の署名に使う値で、PhosSSO には保存していません。"}
+        </p>
+        {newSecret && (
+          <div class="field">
+            <span class="field-label">client_secret</span>
+            <CopyValue id="copy-client-secret" value={newSecret} label="client_secret" />
+          </div>
+        )}
+        {newSessionSecret && (
+          <div class="field">
+            <span class="field-label">SESSION_SECRET</span>
+            <CopyValue id="copy-session-secret" value={newSessionSecret} label="SESSION_SECRET" />
+          </div>
+        )}
+        <div class="field">
+          <span class="field-label">サービスの環境変数(まとめてコピー)</span>
+          <CopyBlock id="copy-env" title=".env" text={envBlock(c.env.ISSUER, client, newSecret, newSessionSecret)} />
+        </div>
       </div>
     )}
 
     <section class="block card">
       <dl class="kv">
         <dt>client_id</dt>
-        <dd class="mono">{client.id}</dd>
+        <dd>
+          <CopyValue id="copy-client-id" value={client.id} label="client_id" />
+        </dd>
         <dt>種類</dt>
         <dd>{client.secret_hash ? "機密クライアント(client_secret_basic / client_secret_post)" : "公開クライアント(PKCE 必須)"}</dd>
         <dt>Issuer</dt>
-        <dd class="mono">{c.env.ISSUER}</dd>
+        <dd>
+          <CopyValue id="copy-issuer" value={c.env.ISSUER} label="Issuer" />
+        </dd>
         <dt>戻り先 URL</dt>
         <dd class="mono">
           {client.redirect_uris.map((u) => (
@@ -515,6 +565,13 @@ const ClientDetail: FC<Ctx & { client: Client; csrf: string; newSecret?: string;
         </p>
         <button class="btn btn-secondary" type="submit">
           {client.secret_hash ? "再発行する" : "発行する"}
+        </button>
+      </form>
+      <form class="card" method="post" action={`/admin/clients/${client.id}/session-secret`} style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:12px">
+        <input type="hidden" name="csrf" value={csrf} />
+        <p class="text-2">サービスのログイン状態の署名に使う SESSION_SECRET を新しく作ります。PhosSSO には保存しません。サービス側で値を変えると、ログイン中の人は全員ログアウトになります。</p>
+        <button class="btn btn-secondary" type="submit">
+          SESSION_SECRET を作る
         </button>
       </form>
     </section>

@@ -1,8 +1,8 @@
 import type { FC } from "hono/jsx";
 import type { UserRow } from "../env";
 import { Layout } from "./layout";
-import { CSS_VERSION } from "../styles";
-import { IconArrowRight, IconCopy } from "./icons";
+import { IconArrowRight } from "./icons";
+import { CopyBlock } from "./copy";
 
 export const DocsPage: FC<{ user: UserRow | null; admin: boolean; issuer: string; prompt: string }> = ({ user, admin, issuer, prompt }) => {
   const promptBody = prompt.split(/\n---\n/).slice(1).join("\n---\n").trim();
@@ -27,7 +27,7 @@ export const DocsPage: FC<{ user: UserRow | null; admin: boolean; issuer: string
           <ol>
             <li>PhosSSO の管理者に、サービス名とコールバック URL(redirect_uri)を伝えて、クライアントを登録してもらう。ロールや特定のユーザーで絞りたいときは、そのことも伝える</li>
             <li>
-              管理者から <code>client_id</code> と <code>client_secret</code> を受け取る。ブラウザだけで動くアプリはシークレットなしの公開クライアントにして、PKCE を使う
+              管理者から <code>client_id</code>、<code>client_secret</code>、サービスのセッションの署名に使う <code>SESSION_SECRET</code> を受け取る。管理画面では、この3つを <code>.env</code> の形でまとめてコピーできる。ブラウザだけで動くアプリはシークレットなしの公開クライアントにして、PKCE を使う
             </li>
             <li>
               OIDC のライブラリに Issuer として <code>{issuer}</code> を設定する。スコープは <code>openid profile</code>、ロールを使うなら <code>roles</code> も加える
@@ -118,18 +118,7 @@ export const DocsPage: FC<{ user: UserRow | null; admin: boolean; issuer: string
             Claude Code などのコーディング用 LLM に、下の文章をそのまま渡すと導入作業を進められます。テキストだけを取り出したいときは{" "}
             <a href="/docs/prompt.md">prompt.md</a> を開いてください。
           </p>
-          <div class="code-block">
-            <div class="code-head">
-              <span class="mono muted">prompt.md</span>
-              <button class="btn btn-secondary btn-sm" type="button" data-copy="prompt-text" hidden>
-                <IconCopy />
-                <span data-copy-label>コピー</span>
-              </button>
-            </div>
-            <pre class="prompt-box">
-              <code id="prompt-text">{promptBody}</code>
-            </pre>
-          </div>
+          <CopyBlock id="prompt-text" title="prompt.md" text={promptBody} class="prompt-box" />
           <div class="actions">
             <a class="btn btn-ghost" href="/docs/prompt.md">
               プロンプトをテキストで開く
@@ -137,7 +126,6 @@ export const DocsPage: FC<{ user: UserRow | null; admin: boolean; issuer: string
             </a>
           </div>
         </article>
-        <script src={`/assets/copy.js?v=${CSS_VERSION}`} defer></script>
       </div>
     </Layout>
   );

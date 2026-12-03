@@ -1,5 +1,5 @@
 // design.md の値をそのまま使う。値を増やすときは design.md も直す。
-export const CSS_VERSION = "5";
+export const CSS_VERSION = "7";
 
 export const css = /* css */ `
 :root {
@@ -204,7 +204,7 @@ td a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .secret-box { display: grid; gap: 12px; padding: 20px; border: 1px solid rgba(240, 180, 90, 0.35); border-radius: 14px; background: #17140f; }
 .secret-box .h2 { font-size: 15px; }
 .copy { width: 100%; background: var(--bg); border: 1px solid var(--line-strong); color: var(--text); border-radius: 8px; padding: 10px 12px; font: 400 13px/1.5 var(--mono); }
-.kv { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px 24px; font-size: 14px; }
+.kv { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px 24px; font-size: 14px; align-items: baseline; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; overflow-wrap: anywhere; }
 .danger-zone { border-color: rgba(229, 72, 77, 0.25); }
@@ -228,6 +228,11 @@ pre code, .doc pre code { background: none; border: 0; padding: 0; border-radius
 .code-block pre { margin: 0; border: 0; border-radius: 0; }
 .prompt-box { max-height: 360px; }
 [data-copy][data-state="done"] { color: var(--ok); }
+.copy-field { display: flex; align-items: center; gap: 8px; min-width: 0; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 8px; padding: 4px 4px 4px 12px; }
+.kv .copy-field { background: var(--raised); }
+.copy-value { flex: 1; min-width: 0; font: 400 13px/1.5 var(--mono); color: var(--text); overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+.copy-btn { flex: none; }
+.secret-box .code-block { margin-top: 0; background: var(--bg); }
 .logo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0 0; }
 .logo-tile { margin: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: grid; grid-template-rows: 112px auto; }
 .logo-tile img { place-self: center; width: auto; max-width: 80%; }

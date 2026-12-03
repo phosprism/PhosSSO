@@ -80,7 +80,7 @@ document.querySelectorAll("[data-copy]").forEach(function (btn) {
     timer = setTimeout(function () { btn.removeAttribute("data-state"); label.textContent = "コピー"; }, 2000);
   }
   btn.addEventListener("click", function () {
-    var text = target.textContent;
+    var text = target.value !== undefined ? target.value : target.textContent;
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallbackCopy(text)); });
     } else {

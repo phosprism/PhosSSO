@@ -33,6 +33,7 @@ export const Layout: FC<LayoutProps> = ({ title, user, admin, current, children 
         href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans+JP:wght@400;500&display=swap"
       />
       <link rel="stylesheet" href={`/assets/app.css?v=${CSS_VERSION}`} />
+      <script src={`/assets/copy.js?v=${CSS_VERSION}`} defer></script>
     </head>
     <body>
       <header class="shell site-header">

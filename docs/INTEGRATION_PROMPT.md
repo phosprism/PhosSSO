@@ -40,7 +40,7 @@ PhosSSO は、全体で決めた Discord サーバーへの参加と、サービ
 ## 進め方
 
 1. 作業を始める前に、人間に次を確認する。分からないものは推測で埋めない
-   - PhosSSO の管理者から受け取った `client_id` と、あれば `client_secret`
+   - PhosSSO の管理者から受け取った `client_id`、あれば `client_secret`、サービス用の `SESSION_SECRET`。管理画面でまとめた `.env` の形で受け取ることが多い
    - このサービスのコールバック URL(`redirect_uri`)。PhosSSO 側に登録済みか。まだなら、使う URL を人間に伝え、管理者に登録してもらう
    - `roles` クレームを使うか(ロールで画面や権限を分けるか)
 2. リポジトリの言語とフレームワークを調べ、既存の認証の仕組みがあればそれに合わせる。OpenID Connect の実装は自作せず、定番のライブラリを使う
@@ -54,6 +54,7 @@ PhosSSO は、全体で決めた Discord サーバーへの参加と、サービ
    - `PHOSSSO_ISSUER=https://sso.phosprism.com`
    - `PHOSSSO_CLIENT_ID`
    - `PHOSSSO_CLIENT_SECRET`(公開クライアントなら不要)
+   - `SESSION_SECRET`: サービス自身のセッション Cookie の署名に使う。PhosSSO の管理画面がクライアント登録時に作る。受け取っていなければ `openssl rand -base64 32` で作る。Auth.js では `AUTH_SECRET` にこの値を入れる
 4. ログインの開始で、`state`、`nonce`、PKCE(S256)をすべて使う。スコープは `openid profile`、ロールを使うなら `openid profile roles`
 5. コールバックでは、ライブラリに `state` と ID トークン(署名、`iss`、`aud`、`exp`、`nonce`)を検証させる。`error=access_denied` のときは上に書いたとおり扱う
 6. ID トークンの `sub` でサービス側のユーザーを探し、なければ作る。`name`、`picture` はログインのたびに更新してよい
