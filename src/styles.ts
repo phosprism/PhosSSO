@@ -1,5 +1,5 @@
 // design.md の値をそのまま使う。値を増やすときは design.md も直す。
-export const CSS_VERSION = "8";
+export const CSS_VERSION = "9";
 
 export const css = /* css */ `
 :root {
@@ -94,6 +94,7 @@ form.inline { display: inline; margin: 0; }
 
 /* トップ */
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 64px; align-items: center; min-height: calc(100vh - 64px - 128px); padding: 48px 0; }
+.members-note { margin-top: 24px; padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--raised); font-size: 15px; color: var(--text); max-width: 36rem; word-break: auto-phrase; text-wrap: pretty; }
 .hero-note { margin-top: 24px; font-size: 13px; color: var(--muted); }
 .section { padding: 48px 0 0; border-top: 1px solid var(--line); }
 .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 24px; }

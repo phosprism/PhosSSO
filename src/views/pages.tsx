@@ -27,6 +27,7 @@ export const HomePage: FC<Base> = ({ user, admin }) => (
           <p class="lead">
             PhosSSO は Phosprism のサービスに共通のログイン窓口です。Discord でログインすると、サーバーへの参加やロールを確かめたうえで、各サービスへ案内します。
           </p>
+          <p class="members-note">PhosSSO は Phos'Prism のメンバー専用です。メンバーではない方は利用できません。</p>
           <div class="actions">
             {user ? (
               <a class="btn btn-primary" href="/account">
