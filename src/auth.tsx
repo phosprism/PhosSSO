@@ -3,7 +3,7 @@ import type { AppEnv } from "./env";
 import { isAdmin, now } from "./env";
 import { audit, listConsents, revokeConsent, upsertUser } from "./db";
 import { randomToken } from "./crypto";
-import { discordAuthorizeUrl, exchangeCode, fetchUser } from "./discord";
+import { DiscordRateLimitError, discordAuthorizeUrl, exchangeCode, fetchUser } from "./discord";
 import { checkCsrf, createSession, destroySession, safeReturnTo } from "./session";
 import { AccountPage, ErrorPage } from "./views/pages";
 
@@ -33,8 +33,24 @@ auth.get("/callback", async (c) => {
     return c.html(<ErrorPage {...base} heading="ログインできませんでした" message={message} />, 400);
   }
 
-  const tokens = await exchangeCode(c.env, q.code);
-  const du = await fetchUser(tokens.access_token);
+  let tokens, du;
+  try {
+    tokens = await exchangeCode(c.env, q.code);
+    du = await fetchUser(tokens.access_token);
+  } catch (e) {
+    if (!(e instanceof DiscordRateLimitError)) throw e;
+    console.warn(`callback: ${e.message}`);
+    c.header("Retry-After", String(Math.max(1, Math.ceil(e.retryAfterMs / 1000))));
+    return c.html(
+      <ErrorPage
+        {...base}
+        heading="Discord が混み合っています"
+        message="Discord からの応答が混み合っていて、ログインを完了できませんでした。少し待ってからもう一度お試しください。"
+        action={{ href: `/login?return_to=${encodeURIComponent(safeReturnTo(state.return_to))}`, label: "もう一度試す" }}
+      />,
+      503,
+    );
+  }
   await upsertUser(c.env, du);
   await createSession(c, du.id, tokens);
   await audit(c.env, "login", { userId: du.id });

@@ -3,7 +3,8 @@ import type { AppEnv, Env, Session, UserRow } from "./env";
 import { isAdmin, now } from "./env";
 import { audit, getClient, getConsent, getSettings, getUser, globalGuild, saveConsent, touchConsent, type Client } from "./db";
 import { pkceS256, randomToken, safeEqual, sha256Hex } from "./crypto";
-import { avatarUrl, DiscordAuthError, displayName, fetchMemberRoles } from "./discord";
+import { avatarUrl, DiscordAuthError, DiscordRateLimitError, displayName, fetchMemberRoles } from "./discord";
+import { d1MembershipStore, resolveMembership } from "./membership";
 import { evaluateAccess, guildsToCheck, type Check, type Membership } from "./policy";
 import { checkCsrf, discordAccessToken, destroySession } from "./session";
 import { publicJwks, signIdToken } from "./jwt";
@@ -121,19 +122,31 @@ async function prepare(c: Context<AppEnv>, p: AuthzParams): Promise<Response | P
 
   const settings = await getSettings(env);
   const global = globalGuild(settings);
-  const membership: Membership = new Map();
-  const guilds = guildsToCheck(global, client);
-  if (guilds.length > 0) {
-    const token = await discordAccessToken(env, session);
-    try {
-      if (!token) throw new DiscordAuthError("no token");
-      for (const g of guilds) membership.set(g, await fetchMemberRoles(token, g));
-    } catch (e) {
-      if (!(e instanceof DiscordAuthError)) throw e;
-      await destroySession(c);
-      if (p.prompt === "none") return back("login_required");
-      return c.redirect(loginUrl);
+  let membership: Membership;
+  try {
+    // 直前(60秒以内)の確認結果があれば Discord に問い合わせない。GET の結果を POST で使い回すため
+    let token: string | null | undefined;
+    membership = await resolveMembership({
+      store: d1MembershipStore(env.DB),
+      sessionId: session.idHash,
+      guildIds: guildsToCheck(global, client),
+      now: now(),
+      fetchRoles: async (guildId) => {
+        if (token === undefined) token = await discordAccessToken(env, session);
+        if (!token) throw new DiscordAuthError("no token");
+        return fetchMemberRoles(token, guildId);
+      },
+    });
+  } catch (e) {
+    if (e instanceof DiscordRateLimitError) {
+      console.warn(`authorize: ${e.message}`);
+      if (p.prompt === "none") return back("temporarily_unavailable", "Discord is rate limiting requests. Try again later.");
+      return rateLimitedPage(c, authorizeUrl(p), e.retryAfterMs);
     }
+    if (!(e instanceof DiscordAuthError)) throw e;
+    await destroySession(c);
+    if (p.prompt === "none") return back("login_required");
+    return c.redirect(loginUrl);
   }
 
   const result = evaluateAccess({ userId: session.user.id, global, rules: client, membership });
@@ -162,6 +175,21 @@ async function prepare(c: Context<AppEnv>, p: AuthzParams): Promise<Response | P
   }
 
   return { client, session, scope, checks: result.checks, roles: result.roles, params: p };
+}
+
+/** Discord のレート制限が解けないときの画面。500 ではなく 503 で、やり直しのリンクを付ける */
+function rateLimitedPage(c: Context<AppEnv>, retryUrl: string, retryAfterMs: number) {
+  c.header("Retry-After", String(Math.max(1, Math.ceil(retryAfterMs / 1000))));
+  c.header("Cache-Control", "no-store");
+  return c.html(
+    <ErrorPage
+      {...base(c)}
+      heading="Discord が混み合っています"
+      message="Discord からの応答が混み合っていて、サーバーへの参加を確認できませんでした。少し待ってからもう一度お試しください。"
+      action={{ href: retryUrl, label: "もう一度試す" }}
+    />,
+    503,
+  );
 }
 
 async function issueCode(env: Env, prep: Prepared): Promise<Response> {

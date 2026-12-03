@@ -309,7 +309,14 @@ export const DeniedPage: FC<
 
 // ---- エラー ----
 
-export const ErrorPage: FC<Base & { heading: string; message: string; detail?: string }> = ({ user, admin, heading, message, detail }) => (
+export const ErrorPage: FC<Base & { heading: string; message: string; detail?: string; action?: { href: string; label: string } }> = ({
+  user,
+  admin,
+  heading,
+  message,
+  detail,
+  action,
+}) => (
   <Layout title={heading} user={user} admin={admin}>
     <div class="shell">
       <section class="doc">
@@ -317,6 +324,11 @@ export const ErrorPage: FC<Base & { heading: string; message: string; detail?: s
         <p class="lead">{message}</p>
         {detail && <pre>{detail}</pre>}
         <div class="actions">
+          {action && (
+            <a class="btn btn-primary" href={action.href}>
+              {action.label}
+            </a>
+          )}
           <a class="btn btn-secondary" href="/">
             トップに戻る
           </a>

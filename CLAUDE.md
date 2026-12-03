@@ -30,7 +30,11 @@ PhosSSO は OpenID Connect のプロバイダーとして動き、上流の認�
   - `role_ids`: 上のサーバー(未設定なら全体のサーバー)で、どれか1つのロールを持っていること
   - `allowed_user_ids`: この Discord ユーザー ID のどれかであること
 
-サーバー参加の判定は `/authorize` のたびに Discord API (`GET /users/@me/guilds/{guild_id}/member`) で確かめる。キャッシュしないので、サーバーを抜けた人は次のログインから通らなくなる。判定の実装は `src/policy.ts` にまとめてある。
+サーバー参加の判定は `/authorize` のときに Discord API (`GET /users/@me/guilds/{guild_id}/member`) で確かめる。判定の実装は `src/policy.ts` にまとめてある。
+
+この API はレート制限が厳しく、同意画面の GET と「許可」の POST で続けて呼ぶと 429 になる。そのため確認結果をセッションごとに D1 の `membership_cache` に保存し、参加している結果は60秒、参加していない結果は10秒だけ使い回す(`src/membership.ts`)。サーバーを抜けた人は、この期限が切れたあとのログインから通らなくなる。期限は長くしない。
+
+Discord の 429 は retry-after のとおりに待ってやり直すが、1回2秒・合計3秒を超える待ちになるときは待たずにあきらめ、503 の「Discord が混み合っています」画面を出す(`prompt=none` なら `error=temporarily_unavailable` でサービスへ戻す)。
 
 ## 技術構成
 
@@ -48,6 +52,7 @@ src/
   session.ts       PhosSSO のセッションと CSRF、Discord トークンの更新
   discord.ts       Discord API の呼び出し
   policy.ts        アクセス条件の判定(純粋関数)
+  membership.ts    サーバー参加確認の結果の使い回し(60秒)
   jwt.ts           ID トークンの署名と JWKS
   crypto.ts        乱数、ハッシュ、AES-GCM、PKCE
   db.ts            D1 のクエリ
@@ -55,7 +60,7 @@ src/
   views/           画面(layout, pass, pages, docs, icons)
 public/            静的ファイル(ロゴ、アイコン、OGP 画像)。Workers の assets で配信
 migrations/        D1 のスキーマ
-test/              vitest の単体テスト
+test/              vitest のテスト。authorize.test.ts は D1 を Node の SQLite で、Discord を fetch のモックで置き換えて /authorize を動かす
 scripts/gen-keys.mjs   署名鍵と暗号鍵の生成
 scripts/e2e-local.mjs  ローカルの wrangler dev に対する通しテスト
 docs/INTEGRATION_PROMPT.md   サービスに導入するときに LLM へ渡すプロンプト(/docs と /docs/prompt.md でも配信)
@@ -85,7 +90,7 @@ npm run db:migrate:local     # ローカル D1 にスキーマを適用
 npm run dev                  # wrangler dev
 npm test                     # vitest
 node scripts/e2e-local.mjs   # npm run dev を起動した状態で、OIDC のフローを通しで確かめる
-npm run typecheck
+npm run typecheck            # src と test の両方
 ```
 
 デプロイはリモートのコマンドで行う。

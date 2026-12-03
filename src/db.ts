@@ -196,6 +196,7 @@ export async function cleanup(env: Env) {
     env.DB.prepare("DELETE FROM access_tokens WHERE expires_at < ?").bind(t),
     env.DB.prepare("DELETE FROM sessions WHERE expires_at < ?").bind(t),
     env.DB.prepare("DELETE FROM login_states WHERE expires_at < ?").bind(t),
+    env.DB.prepare("DELETE FROM membership_cache WHERE expires_at < ?").bind(t),
     env.DB.prepare("DELETE FROM audit_log WHERE at < ?").bind(t - 90 * 86400),
   ]);
 }
