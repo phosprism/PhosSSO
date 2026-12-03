@@ -89,6 +89,29 @@ export const DocsPage: FC<{ user: UserRow | null; admin: boolean; issuer: string
             PhosSSO が理由を表示します。その人が「サービスに戻る」を選ぶと、redirect_uri に <code>error=access_denied</code> が付いて戻ります。条件はログインのたびに確かめるので、サーバーを抜けた人は次のログインから通れません。
           </p>
 
+          <h2>ロゴ</h2>
+          <p>サービスの「PhosSSO でログイン」ボタンなどに使えます。暗い背景には通常版を、明るい背景には明るい背景用を使ってください。</p>
+          <div class="logo-grid">
+            <figure class="logo-tile logo-tile-dark">
+              <img src="/brand/phossso-logo.svg" alt="PhosSSO のロゴ" height="40" />
+              <figcaption>
+                通常版 <a href="/brand/phossso-logo.svg">SVG</a> <a href="/brand/phossso-logo.png">PNG</a>
+              </figcaption>
+            </figure>
+            <figure class="logo-tile logo-tile-light">
+              <img src="/brand/phossso-logo-on-light.svg" alt="明るい背景用の PhosSSO のロゴ" height="40" />
+              <figcaption>
+                明るい背景用 <a href="/brand/phossso-logo-on-light.svg">SVG</a> <a href="/brand/phossso-logo-on-light.png">PNG</a>
+              </figcaption>
+            </figure>
+            <figure class="logo-tile logo-tile-dark">
+              <img src="/icon-192.png" alt="PhosSSO のアイコン" height="56" />
+              <figcaption>
+                アイコン <a href="/icon-512.png">PNG</a> <a href="/brand/phosprism-mark.svg">SVG</a>
+              </figcaption>
+            </figure>
+          </div>
+
           <h2>LLM 用の導入プロンプト</h2>
           <p>
             Claude Code などのコーディング用 LLM に、下の文章をそのまま渡すと導入作業を進められます。テキストだけを取り出したいときは{" "}

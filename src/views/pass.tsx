@@ -1,6 +1,6 @@
 import type { FC } from "hono/jsx";
 import type { CheckKind } from "../policy";
-import { IconCheck, IconMinus, IconUser, IconX, PrismMark } from "./icons";
+import { IconCheck, IconMinus, IconUser, IconX } from "./icons";
 
 export type PassCheck = {
   kind: CheckKind | "none";
@@ -38,7 +38,7 @@ const StateIcon: FC<{ state: PassCheck["state"] }> = ({ state }) =>
 export const Pass: FC<PassProps> = ({ holder, destination, destinationLabel = "行き先", checks, rows, stamp, footnote }) => (
   <article class="pass" aria-label="通行証">
     <header class="pass-top">
-      <PrismMark size={18} spectrum />
+      <img class="pass-mark" src="/brand/phosprism-mark-white.svg" alt="" width="18" height="18" />
       <span>通行証</span>
       <span class="mono">sso.phosprism.com</span>
     </header>

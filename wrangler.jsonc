@@ -5,6 +5,7 @@
   "compatibility_date": "2026-11-20",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
+  "assets": { "directory": "./public" },
   "routes": [{ "pattern": "sso.phosprism.com", "custom_domain": true }],
   "observability": { "enabled": true },
   "triggers": { "crons": ["17 3 * * *"] },

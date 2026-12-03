@@ -94,4 +94,5 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 - 同意画面で「やめる」を選ぶと、サービスにエラーとして戻り、画面が壊れない
 - ログアウトでサービスのセッションが消える
 - シークレットがリポジトリに入っていない
+- ログインボタンに PhosSSO のロゴを使う場合は `https://sso.phosprism.com/brand/phossso-logo.svg`(暗い背景用)か `phossso-logo-on-light.svg`(明るい背景用)を使い、自分のリポジトリに置く
 - 最後に、PhosSSO の管理者へ伝えるべき情報(`redirect_uri` の一覧、ロールで絞りたいかどうか)を人間に報告する

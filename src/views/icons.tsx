@@ -89,17 +89,3 @@ export const IconTag: FC = () => (
     <circle cx="7.5" cy="7.5" r="1" />
   </Svg>
 );
-
-/**
- * PhosSSO の目印。1本の光が三角形に入り、3本に分かれて出る。
- * spectrum のときだけ、出ていく3本を条件の色(サーバー、ロール、ユーザー)で描く。
- */
-export const PrismMark: FC<{ size?: number; spectrum?: boolean }> = ({ size = 20, spectrum = false }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M1.5 13.5 8.6 12" stroke="currentColor" />
-    <path d="M11 4.5 17.5 18h-13z" stroke="currentColor" />
-    <path d="M14.2 11.2 22.5 8" stroke={spectrum ? "var(--ray-guild)" : "currentColor"} />
-    <path d="M14.8 12.4 22.5 12.4" stroke={spectrum ? "var(--ray-role)" : "currentColor"} />
-    <path d="M15.4 13.6 22.5 16.8" stroke={spectrum ? "var(--ray-user)" : "currentColor"} />
-  </svg>
-);

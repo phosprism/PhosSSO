@@ -53,6 +53,7 @@ src/
   db.ts            D1 のクエリ
   styles.ts        CSS(design.md の値)
   views/           画面(layout, pass, pages, docs, icons)
+public/            静的ファイル(ロゴ、アイコン、OGP 画像)。Workers の assets で配信
 migrations/        D1 のスキーマ
 test/              vitest の単体テスト
 scripts/gen-keys.mjs   署名鍵と暗号鍵の生成

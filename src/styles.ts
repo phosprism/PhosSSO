@@ -1,5 +1,5 @@
 // design.md の値をそのまま使う。値を増やすときは design.md も直す。
-export const CSS_VERSION = "2";
+export const CSS_VERSION = "3";
 
 export const css = /* css */ `
 :root {
@@ -48,7 +48,8 @@ img { display: block; }
 .shell { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 32px; }
 .site-header { height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 500; font-size: 17px; letter-spacing: 0.01em; }
-.brand svg { color: var(--accent); }
+.brand-mark { width: 24px; height: 24px; object-fit: contain; }
+.brand-sso { color: var(--accent); }
 .nav { display: flex; align-items: center; gap: 4px; }
 .nav-link { height: 32px; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 8px; color: var(--text-2); text-decoration: none; font-size: 14px; transition: background-color 140ms var(--ease), color 140ms var(--ease); }
 .nav-link:hover { background: var(--raised); color: var(--text); }
@@ -109,6 +110,7 @@ form.inline { display: inline; margin: 0; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .pass { animation: none; } .btn:active { transform: none; } }
 .pass-top { display: flex; align-items: center; gap: 8px; padding: 16px 24px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--text-2); }
+.pass-mark { width: 18px; height: 18px; object-fit: contain; opacity: 0.9; }
 .pass-top .mono { margin-left: auto; color: var(--muted); font-size: 12px; }
 .pass-who { display: flex; align-items: center; gap: 16px; padding: 24px; }
 .avatar { width: 48px; height: 48px; border-radius: 50%; background: var(--raised); flex: none; }
@@ -222,6 +224,13 @@ pre { background: var(--card); border: 1px solid var(--line); border-radius: 14p
 pre code { background: none; border: 0; padding: 0; }
 .doc .table-wrap { margin-top: 16px; }
 .prompt-box { max-height: 360px; }
+.logo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0 0; }
+.logo-tile { margin: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: grid; grid-template-rows: 112px auto; }
+.logo-tile img { place-self: center; width: auto; max-width: 80%; }
+.logo-tile-dark { background: var(--card); }
+.logo-tile-light { background: #f5f7fa; }
+.logo-tile figcaption { display: flex; flex-wrap: wrap; white-space: nowrap; gap: 12px; padding: 12px 16px; font-size: 13px; color: var(--text-2); background: var(--card); border-top: 1px solid var(--line); }
+.logo-tile figcaption a { color: var(--text); }
 
 @media (max-width: 880px) {
   .shell { padding: 0 20px; }
@@ -229,7 +238,7 @@ pre code { background: none; border: 0; padding: 0; }
   .hero { min-height: 0; padding: 40px 0 0; }
   .pass { margin-left: 0; }
   .title-xl { font-size: 32px; }
-  .cols, .grid-2, .choices { grid-template-columns: minmax(0, 1fr); }
+  .cols, .grid-2, .choices, .logo-grid { grid-template-columns: minmax(0, 1fr); }
   .kv { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .kv dd { margin-bottom: 12px; }
   .page-head { flex-direction: column; align-items: flex-start; }

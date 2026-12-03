@@ -53,8 +53,6 @@ app.get("/assets/app.css", (c) =>
   c.body(css, 200, { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "public, max-age=31536000, immutable" }),
 );
 
-const FAVICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#f0b45a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 13.5 8.6 12"/><path d="M11 4.5 17.5 18h-13z"/><path d="M14.2 11.2 22.5 8"/><path d="M14.8 12.4 22.5 12.4"/><path d="M15.4 13.6 22.5 16.8"/></svg>`;
-app.get("/favicon.svg", (c) => c.body(FAVICON, 200, { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" }));
 app.get("/favicon.ico", (c) => c.redirect("/favicon.svg", 301));
 app.get("/robots.txt", (c) => c.text("User-agent: *\nDisallow: /\nAllow: /$\nAllow: /docs\n"));
 
