@@ -313,6 +313,8 @@ describe("ログインし直したあとの同意画面", () => {
     expect(html).toMatch(/<form[^>]*data-auto/);
     expect(html).toContain("以前に許可したサービスなので");
     expect(html).toContain("/assets/consent.js");
+    // 自動で押すあいだは、ボタンの中で白い点を動かす
+    expect(html).toMatch(/<button[^>]*data-allow[^>]*>\s*<span class="btn-label">許可して続ける<\/span>\s*<span class="btn-dots"/);
   });
 
   it("初めてのサービスでは自動で続けない", async () => {

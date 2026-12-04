@@ -1,5 +1,5 @@
 // design.md の値をそのまま使う。値を増やすときは design.md も直す。
-export const CSS_VERSION = "12";
+export const CSS_VERSION = "13";
 
 export const css = /* css */ `
 :root {
@@ -94,7 +94,17 @@ p { margin: 0; }
 .human-check + .actions { margin-top: 20px; }
 .cf-turnstile { min-height: 65px; }
 .auto-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 20px; font-size: 14px; color: var(--text-2); }
-.auto-note [data-auto-count] { margin-left: 4px; white-space: nowrap; font-family: var(--mono); color: var(--muted); }
+/* 送信中のボタン。文字を隠して、白い点が3つ順に明るくなる */
+.btn { position: relative; }
+.btn-dots { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; gap: 6px; }
+.btn-dots i { width: 6px; height: 6px; border-radius: 50%; background: #fff; opacity: 0.5; animation: btn-dot 1.2s var(--ease) infinite; }
+.btn-dots i:nth-child(2) { animation-delay: 0.15s; }
+.btn-dots i:nth-child(3) { animation-delay: 0.3s; }
+.btn[data-loading] { pointer-events: none; }
+.btn[data-loading] .btn-label { visibility: hidden; }
+.btn[data-loading] .btn-dots { display: flex; }
+@keyframes btn-dot { 0%, 80%, 100% { opacity: 0.5; transform: scale(0.8); } 40% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .btn-dots i { animation: none; opacity: 0.9; transform: none; } }
 .auto-note + .actions { margin-top: 20px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 form.inline { display: inline; margin: 0; }

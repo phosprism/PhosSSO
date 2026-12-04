@@ -99,40 +99,45 @@ app.get("/assets/copy.js", (c) =>
 
 // 同意画面のスクリプト。
 // - Turnstile の確認が済んだら「許可して続ける」を押せるようにし、期限切れや失敗でまた押せなくする
-// - 以前に許可したサービス(data-auto)なら、押せるようになってから数秒後に自動で押す。「自動で続けない」で止められる
+// - 以前に許可したサービス(data-auto)なら、押せるようになったらボタンの中で白い点を動かし、数秒後に自動で押す。
+//   「自動で続けない」で止められる
+// - 送信するときも、ボタンの中に白い点を出す(二度押しも防ぐ)
 const CONSENT_JS = `(function () {
   var form = document.querySelector("[data-consent-form]");
   if (!form) return;
   var allow = form.querySelector("[data-allow]");
   var usesTurnstile = form.hasAttribute("data-turnstile");
   var auto = form.hasAttribute("data-auto");
-  var count = form.querySelector("[data-auto-count]");
   var cancel = form.querySelector("[data-auto-cancel]");
   var timer = null;
   var stopped = false;
-  var SECONDS = 3;
+  var WAIT_MS = 3000;
 
+  function loading(on) {
+    if (on) { allow.setAttribute("data-loading", ""); allow.setAttribute("aria-busy", "true"); }
+    else { allow.removeAttribute("data-loading"); allow.removeAttribute("aria-busy"); }
+  }
   function stop() {
-    clearInterval(timer);
+    clearTimeout(timer);
     timer = null;
-    if (count) count.textContent = "";
+    loading(false);
   }
   function start() {
     if (!auto || stopped || timer) return;
-    var left = SECONDS;
-    count.textContent = "(あと " + left + " 秒)";
-    timer = setInterval(function () {
-      left -= 1;
-      if (left > 0) { count.textContent = "(あと " + left + " 秒)"; return; }
-      stop();
+    loading(true);
+    timer = setTimeout(function () {
+      timer = null;
       if (form.requestSubmit) form.requestSubmit(allow); else allow.click();
-    }, 1000);
+    }, WAIT_MS);
   }
   function ready(on) {
     if (usesTurnstile) allow.disabled = !on;
     if (on) start(); else stop();
   }
 
+  form.addEventListener("submit", function (e) {
+    if (e.submitter === allow) { clearTimeout(timer); loading(true); }
+  });
   if (cancel) {
     cancel.hidden = false;
     cancel.addEventListener("click", function () {
@@ -142,6 +147,8 @@ const CONSENT_JS = `(function () {
       cancel.previousElementSibling.textContent = "自動では続けません。内容を確かめてから、ボタンを押してください。";
     });
   }
+  // 戻るボタンで戻ってきたときに、点が出たままにしない
+  window.addEventListener("pageshow", function (e) { if (e.persisted) { stopped = true; stop(); } });
   window.phosssoTurnstileOk = function () { ready(true); };
   window.phosssoTurnstileReset = function () { ready(false); };
   if (!usesTurnstile) ready(true);

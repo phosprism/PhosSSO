@@ -233,7 +233,7 @@ export const ConsentPage: FC<
             {autoContinue && (
               <div class="auto-note">
                 <p>
-                  以前に許可したサービスなので、{turnstileSiteKey ? "確認が済むと" : ""}自動で続けます。<span data-auto-count></span>
+                  以前に許可したサービスなので、{turnstileSiteKey ? "確認が済むと" : ""}自動で続けます。
                 </p>
                 <button class="btn btn-ghost btn-sm" type="button" data-auto-cancel="" hidden>
                   自動で続けない
@@ -242,7 +242,12 @@ export const ConsentPage: FC<
             )}
             <div class="actions">
               <button class="btn btn-primary" type="submit" name="decision" value="allow" disabled={!!turnstileSiteKey} data-allow="">
-                許可して続ける
+                <span class="btn-label">許可して続ける</span>
+                <span class="btn-dots" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
               </button>
               <button class="btn btn-secondary" type="submit" name="decision" value="deny">
                 やめる
