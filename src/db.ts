@@ -41,6 +41,14 @@ export async function listClients(env: Env): Promise<Client[]> {
   return results.map(toClient);
 }
 
+export type ServiceLink = { name: string; home_url: string };
+
+/** トップページに出すサービス。止めていないもので、トップ URL があるものだけ */
+export async function listServiceLinks(env: Env): Promise<ServiceLink[]> {
+  const { results } = await env.DB.prepare("SELECT name, home_url FROM clients WHERE disabled = 0 AND home_url != '' ORDER BY name").all<ServiceLink>();
+  return results.filter((s) => /^https?:\/\//.test(s.home_url));
+}
+
 export type ClientInput = {
   name: string;
   description: string;

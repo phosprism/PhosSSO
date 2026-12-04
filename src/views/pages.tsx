@@ -1,12 +1,12 @@
 import type { FC } from "hono/jsx";
 import type { UserRow } from "../env";
-import type { ConsentRow } from "../db";
+import type { ConsentRow, ServiceLink } from "../db";
 import type { Check } from "../policy";
 import { avatarUrl, displayName } from "../discord";
 import { Layout } from "./layout";
 import { CSS_VERSION } from "../styles";
 import { Pass, formatDate, formatTime, type PassCheck } from "./pass";
-import { IconArrowRight, IconExternal, IconIdCard, IconImage, IconLogOut, IconTag } from "./icons";
+import { IconExternal, IconIdCard, IconImage, IconLogOut, IconTag } from "./icons";
 
 type Base = { user: UserRow | null; admin: boolean };
 
@@ -15,66 +15,42 @@ const toPassChecks = (checks: Check[]): PassCheck[] => checks.map((c) => ({ kind
 
 // ---- トップ ----
 
-export const HomePage: FC<Base> = ({ user, admin }) => (
+export const HomePage: FC<Base & { services: ServiceLink[] }> = ({ user, admin, services }) => (
   <Layout title="PhosSSO" user={user} admin={admin}>
     <div class="shell">
-      <section class="hero">
-        <div>
-          <h1 class="title-xl">
-            Discord のアカウントで
-            <br />
-            Phos'Prism のサービスに入る
-          </h1>
-          <p class="lead">
-            PhosSSO は Phos'Prism のサービスに共通のログイン窓口です。Discord でログインすると、サーバーへの参加やロールを確かめたうえで、各サービスへ案内します。
-          </p>
+      {user ? (
+        <section class="home">
+          <h1 class="title">サービス</h1>
+          <p class="lead">PhosSSO でログインできるサービスです。</p>
+          {services.length === 0 ? (
+            <div class="empty">ログインできるサービスはまだありません</div>
+          ) : (
+            <ul class="services">
+              {services.map((s) => (
+                <li>
+                  <a class="service" href={s.home_url}>
+                    <span>
+                      <span class="service-name">{s.name}</span>
+                      <span class="service-host">{new URL(s.home_url).host}</span>
+                    </span>
+                    <IconExternal />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : (
+        <section class="home home-guest">
+          <h1 class="title-xl">Phos'Prism のサービスにログインする</h1>
           <p class="members-note">PhosSSO は Phos'Prism のメンバー専用です。メンバーではない方は利用できません。</p>
           <div class="actions">
-            {user ? (
-              <a class="btn btn-primary" href="/account">
-                アカウントを開く
-                <IconArrowRight />
-              </a>
-            ) : (
-              <a class="btn btn-primary" href="/login?return_to=/account">
-                Discord でログイン
-              </a>
-            )}
-            <a class="btn btn-secondary" href="/docs">
-              サービスに導入する
+            <a class="btn btn-primary" href="/login?return_to=/">
+              Discord でログイン
             </a>
           </div>
-          <p class="hero-note">Discord から受け取るのは、ユーザー ID、表示名、アバターと、指定したサーバーでのロールだけです。</p>
-        </div>
-        <Pass
-          holder={user ? holderOf(user) : null}
-          destination="Phos'Prism のサービス"
-          checks={[
-            { kind: "guild", label: "Phos'Prism のサーバーに参加", state: "ok" },
-            { kind: "role", label: "サービスが指定したロールを持っている", state: "ok" },
-            { kind: "user", label: "サービスの許可リストに含まれている", state: "idle", note: "サービスが指定したときだけ確かめます" },
-          ]}
-          stamp={{ text: "通過", tone: "ok" }}
-          footnote="見本"
-        />
-      </section>
-      <section class="section">
-        <h2 class="h2">しくみ</h2>
-        <div class="cols">
-          <div>
-            <h3>サーバーで絞る</h3>
-            <p>PhosSSO 全体で、指定した Discord サーバーに参加している人だけが通れます。サーバーを抜けた人は、次のログインから通れなくなります。</p>
-          </div>
-          <div>
-            <h3>サービスごとに絞る</h3>
-            <p>サービスごとに、別のサーバー、特定のロール、特定のユーザーを条件にできます。条件は PhosSSO の管理画面で設定します。</p>
-          </div>
-          <div>
-            <h3>OpenID Connect でつなぐ</h3>
-            <p>サービス側は標準の OpenID Connect クライアントとして接続します。Discord のアプリをサービスごとに作る必要はありません。</p>
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   </Layout>
 );

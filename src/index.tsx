@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { AppEnv, Env } from "./env";
 import { isAdmin } from "./env";
-import { cleanup } from "./db";
+import { cleanup, listServiceLinks } from "./db";
 import { loadSession } from "./session";
 import { oidc } from "./oidc";
 import { auth } from "./auth";
@@ -35,9 +35,12 @@ app.use("*", async (c, next) => {
   if ((c.res.headers.get("content-type") ?? "").includes("text/html")) c.header("Content-Security-Policy", CSP);
 });
 
-app.get("/", (c) => {
+app.get("/", async (c) => {
   const s = c.get("session");
-  return c.html(<HomePage user={s?.user ?? null} admin={isAdmin(c.env, s?.user.id)} />);
+  // サービスの一覧はログインした人にだけ出す
+  const services = s ? await listServiceLinks(c.env) : [];
+  if (s) c.header("Cache-Control", "no-store");
+  return c.html(<HomePage user={s?.user ?? null} admin={isAdmin(c.env, s?.user.id)} services={services} />);
 });
 
 app.get("/docs", (c) => {

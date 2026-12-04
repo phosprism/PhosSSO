@@ -1,5 +1,5 @@
 // design.md の値をそのまま使う。値を増やすときは design.md も直す。
-export const CSS_VERSION = "10";
+export const CSS_VERSION = "11";
 
 export const css = /* css */ `
 :root {
@@ -97,13 +97,15 @@ p { margin: 0; }
 form.inline { display: inline; margin: 0; }
 
 /* トップ */
-.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 64px; align-items: center; min-height: calc(100vh - 64px - 128px); padding: 48px 0; }
+.home { padding: 48px 0; }
+.home-guest { max-width: 40rem; padding: 96px 0; }
+.services { list-style: none; margin: 32px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.service { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; color: var(--text); text-decoration: none; transition: border-color 140ms var(--ease), background 140ms var(--ease); }
+.service:hover { background: var(--raised); border-color: var(--line-strong); }
+.service svg { color: var(--muted); flex: none; }
+.service-name { display: block; font-size: 16px; font-weight: 500; }
+.service-host { display: block; margin-top: 4px; font: 400 13px/1.5 var(--mono); color: var(--muted); }
 .members-note { margin-top: 24px; padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--raised); font-size: 15px; color: var(--text); max-width: 36rem; word-break: auto-phrase; text-wrap: pretty; }
-.hero-note { margin-top: 24px; font-size: 13px; color: var(--muted); }
-.section { padding: 48px 0 0; border-top: 1px solid var(--line); }
-.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 24px; }
-.cols h3 { font-size: 15px; margin-bottom: 8px; }
-.cols p { color: var(--text-2); font-size: 14px; }
 
 /* 通行証 */
 .pass {
@@ -264,11 +266,11 @@ pre code, .doc pre code { background: none; border: 0; padding: 0; border-radius
 
 @media (max-width: 880px) {
   .shell { padding: 0 20px; }
-  .hero, .split { grid-template-columns: minmax(0, 1fr); gap: 40px; }
-  .hero { min-height: 0; padding: 40px 0 0; }
+  .split { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .home-guest { padding: 48px 0; }
   .pass { margin-left: 0; }
   .title-xl { font-size: 32px; }
-  .cols, .grid-2, .choices, .logo-grid { grid-template-columns: minmax(0, 1fr); }
+  .grid-2, .choices, .logo-grid { grid-template-columns: minmax(0, 1fr); }
   .kv { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .kv dd { margin-bottom: 12px; }
   .page-head { flex-direction: column; align-items: flex-start; }
