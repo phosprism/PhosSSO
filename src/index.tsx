@@ -97,17 +97,58 @@ app.get("/assets/copy.js", (c) =>
   c.body(COPY_JS, 200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "public, max-age=31536000, immutable" }),
 );
 
-// 同意画面の Turnstile。確認が済んだら「許可して続ける」を押せるようにし、期限切れや失敗でまた押せなくする
-const TURNSTILE_JS = `(function () {
-  function set(on) {
-    document.querySelectorAll("[data-turnstile-submit]").forEach(function (b) { b.disabled = !on; });
+// 同意画面のスクリプト。
+// - Turnstile の確認が済んだら「許可して続ける」を押せるようにし、期限切れや失敗でまた押せなくする
+// - 以前に許可したサービス(data-auto)なら、押せるようになってから数秒後に自動で押す。「自動で続けない」で止められる
+const CONSENT_JS = `(function () {
+  var form = document.querySelector("[data-consent-form]");
+  if (!form) return;
+  var allow = form.querySelector("[data-allow]");
+  var usesTurnstile = form.hasAttribute("data-turnstile");
+  var auto = form.hasAttribute("data-auto");
+  var count = form.querySelector("[data-auto-count]");
+  var cancel = form.querySelector("[data-auto-cancel]");
+  var timer = null;
+  var stopped = false;
+  var SECONDS = 3;
+
+  function stop() {
+    clearInterval(timer);
+    timer = null;
+    if (count) count.textContent = "";
   }
-  window.phosssoTurnstileOk = function () { set(true); };
-  window.phosssoTurnstileReset = function () { set(false); };
+  function start() {
+    if (!auto || stopped || timer) return;
+    var left = SECONDS;
+    count.textContent = "(あと " + left + " 秒)";
+    timer = setInterval(function () {
+      left -= 1;
+      if (left > 0) { count.textContent = "(あと " + left + " 秒)"; return; }
+      stop();
+      if (form.requestSubmit) form.requestSubmit(allow); else allow.click();
+    }, 1000);
+  }
+  function ready(on) {
+    if (usesTurnstile) allow.disabled = !on;
+    if (on) start(); else stop();
+  }
+
+  if (cancel) {
+    cancel.hidden = false;
+    cancel.addEventListener("click", function () {
+      stopped = true;
+      stop();
+      cancel.hidden = true;
+      cancel.previousElementSibling.textContent = "自動では続けません。内容を確かめてから、ボタンを押してください。";
+    });
+  }
+  window.phosssoTurnstileOk = function () { ready(true); };
+  window.phosssoTurnstileReset = function () { ready(false); };
+  if (!usesTurnstile) ready(true);
 })();
 `;
-app.get("/assets/turnstile.js", (c) =>
-  c.body(TURNSTILE_JS, 200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "public, max-age=31536000, immutable" }),
+app.get("/assets/consent.js", (c) =>
+  c.body(CONSENT_JS, 200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "public, max-age=31536000, immutable" }),
 );
 
 app.get("/favicon.ico", (c) => c.redirect("/favicon.svg", 301));

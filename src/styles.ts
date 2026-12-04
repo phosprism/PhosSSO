@@ -1,5 +1,5 @@
 // design.md の値をそのまま使う。値を増やすときは design.md も直す。
-export const CSS_VERSION = "11";
+export const CSS_VERSION = "12";
 
 export const css = /* css */ `
 :root {
@@ -93,6 +93,9 @@ p { margin: 0; }
 .human-check { display: grid; gap: 8px; margin-top: 32px; }
 .human-check + .actions { margin-top: 20px; }
 .cf-turnstile { min-height: 65px; }
+.auto-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 20px; font-size: 14px; color: var(--text-2); }
+.auto-note [data-auto-count] { margin-left: 4px; white-space: nowrap; font-family: var(--mono); color: var(--muted); }
+.auto-note + .actions { margin-top: 20px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 form.inline { display: inline; margin: 0; }
 

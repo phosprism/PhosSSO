@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import type { AppEnv, Env, Session, UserRow } from "./env";
 import { isAdmin, now } from "./env";
-import { audit, getClient, getConsent, getSettings, getUser, globalGuild, saveConsent, touchConsent, type Client } from "./db";
+import { audit, getClient, getConsent, getSettings, getUser, globalGuild, saveConsent, saveSessionApproval, sessionApproved, touchConsent, type Client } from "./db";
 import { pkceS256, randomToken, safeEqual, sha256Hex } from "./crypto";
 import { avatarUrl, DiscordAuthError, DiscordRateLimitError, displayName, fetchMemberRoles } from "./discord";
 import { d1MembershipStore, resolveMembership } from "./membership";
@@ -217,9 +217,13 @@ oidc.get("/authorize", async (c) => {
   const prep = await prepare(c, pickParams(c.req.query()));
   if (prep instanceof Response) return prep;
   const consent = await getConsent(c.env, prep.session.user.id, prep.client.id);
-  if (consent && consentCovers(consent.scope, prep.scope) && prep.params.prompt !== "consent") return issueCode(c.env, prep);
+  const consented = !!consent && consentCovers(consent.scope, prep.scope) && prep.params.prompt !== "consent";
+  // 同意済みでも、画面を出さずに通すのは、このセッションで一度「許可」を押したサービスだけ。
+  // ログアウトしてログインし直したあとの最初の1回は、同意画面を出す
+  if (consented && (await sessionApproved(c.env, prep.session.idHash, prep.client.id))) return issueCode(c.env, prep);
   if (prep.params.prompt === "none") return redirectWith(c.env, prep.params.redirect_uri!, { error: "consent_required", state: prep.params.state });
-  return renderConsent(c, prep);
+  // 以前に許可したサービスなら、同意画面で自動で「許可して続ける」を押す
+  return renderConsent(c, prep, undefined, consented);
 });
 
 const TURNSTILE_ERRORS: Record<Exclude<TurnstileResult, "ok">, string> = {
@@ -227,7 +231,7 @@ const TURNSTILE_ERRORS: Record<Exclude<TurnstileResult, "ok">, string> = {
   unavailable: "Cloudflare の確認サービスに接続できませんでした。少し待ってから、もう一度お試しください。",
 };
 
-function renderConsent(c: Context<AppEnv>, prep: Prepared, turnstile?: Exclude<TurnstileResult, "ok">) {
+function renderConsent(c: Context<AppEnv>, prep: Prepared, turnstile?: Exclude<TurnstileResult, "ok">, autoContinue = false) {
   const fields: Record<string, string> = {};
   for (const k of AUTHZ_PARAMS) if (prep.params[k] && k !== "prompt") fields[k] = prep.params[k]!;
   c.header("Cache-Control", "no-store");
@@ -244,6 +248,7 @@ function renderConsent(c: Context<AppEnv>, prep: Prepared, turnstile?: Exclude<T
       returnTo={authorizeUrl(prep.params)}
       turnstileSiteKey={turnstileSiteKey(c.env)}
       error={turnstile && TURNSTILE_ERRORS[turnstile]}
+      autoContinue={autoContinue && !turnstile}
     />,
     turnstile === "failed" ? 400 : turnstile === "unavailable" ? 503 : 200,
   );
@@ -277,6 +282,7 @@ oidc.post("/authorize", async (c) => {
     return renderConsent(c, prep, human);
   }
   await saveConsent(c.env, prep.session.user.id, prep.client.id, prep.scope.join(" "));
+  await saveSessionApproval(c.env, prep.session.idHash, prep.client.id);
   return issueCode(c.env, prep);
 });
 

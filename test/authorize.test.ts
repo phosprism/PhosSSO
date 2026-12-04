@@ -290,3 +290,60 @@ describe("同意画面の Turnstile", () => {
     expect(html).not.toMatch(/<button[^>]*value="allow"[^>]*disabled/);
   });
 });
+
+describe("ログインし直したあとの同意画面", () => {
+  const consentRow = () =>
+    db.prepare("INSERT INTO consents (user_id, client_id, scope, granted_at, last_used_at) VALUES (?, ?, 'openid profile', 0, 0)").run(USER, CLIENT);
+
+  it("このセッションで許可したサービスは、次から画面を出さずに戻す", async () => {
+    mockDiscord([memberOk]);
+    expect((await getAuthorize()).status).toBe(200);
+    expect((await postAllow()).status).toBe(302);
+    const again = await getAuthorize({ state: "st-2" });
+    expect(again.status).toBe(302);
+    expect(new URL(again.headers.get("location")!).searchParams.get("code")).toBeTruthy();
+  });
+
+  it("以前に許可していても、新しいセッションでは同意画面を出し、自動で続ける印を付ける", async () => {
+    consentRow();
+    mockDiscord([memberOk]);
+    const res = await getAuthorize();
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toMatch(/<form[^>]*data-auto/);
+    expect(html).toContain("以前に許可したサービスなので");
+    expect(html).toContain("/assets/consent.js");
+  });
+
+  it("初めてのサービスでは自動で続けない", async () => {
+    mockDiscord([memberOk]);
+    const html = await (await getAuthorize()).text();
+    expect(html).not.toMatch(/<form[^>]*data-auto/);
+    expect(html).not.toContain("以前に許可したサービスなので");
+  });
+
+  it("prompt=consent なら、以前に許可していても自動では続けない", async () => {
+    consentRow();
+    mockDiscord([memberOk]);
+    const html = await (await getAuthorize({ prompt: "consent" })).text();
+    expect(html).not.toMatch(/<form[^>]*data-auto/);
+  });
+
+  it("新しいセッションで prompt=none なら、consent_required で戻す", async () => {
+    consentRow();
+    mockDiscord([memberOk]);
+    const res = await getAuthorize({ prompt: "none" });
+    expect(res.status).toBe(302);
+    expect(new URL(res.headers.get("location")!).searchParams.get("error")).toBe("consent_required");
+  });
+
+  it("ログアウトでセッションが消えると、許可を押した記録も消える", async () => {
+    mockDiscord([memberOk]);
+    await getAuthorize();
+    await postAllow();
+    expect(db.prepare("SELECT COUNT(*) AS n FROM session_approvals").get()).toEqual({ n: 1 });
+    db.prepare("DELETE FROM sessions").run();
+    expect(db.prepare("SELECT COUNT(*) AS n FROM session_approvals").get()).toEqual({ n: 0 });
+    expect(db.prepare("SELECT COUNT(*) AS n FROM consents").get()).toEqual({ n: 1 });
+  });
+});

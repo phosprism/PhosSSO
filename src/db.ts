@@ -206,6 +206,17 @@ export async function getConsent(env: Env, userId: string, clientId: string) {
   return env.DB.prepare("SELECT scope FROM consents WHERE user_id = ? AND client_id = ?").bind(userId, clientId).first<{ scope: string }>();
 }
 
+/** このセッションで、このサービスへの「許可」を押したか */
+export async function sessionApproved(env: Env, sessionIdHash: string, clientId: string): Promise<boolean> {
+  return !!(await env.DB.prepare("SELECT 1 AS ok FROM session_approvals WHERE session_id = ? AND client_id = ?").bind(sessionIdHash, clientId).first());
+}
+
+export async function saveSessionApproval(env: Env, sessionIdHash: string, clientId: string) {
+  await env.DB.prepare("INSERT INTO session_approvals (session_id, client_id, approved_at) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET approved_at = excluded.approved_at")
+    .bind(sessionIdHash, clientId, now())
+    .run();
+}
+
 export async function saveConsent(env: Env, userId: string, clientId: string, scope: string) {
   const t = now();
   await env.DB.prepare(

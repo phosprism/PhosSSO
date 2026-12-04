@@ -158,8 +158,10 @@ export const ConsentPage: FC<
     /** あれば Turnstile のウィジェットを出し、確認が済むまで「許可して続ける」を押せなくする */
     turnstileSiteKey?: string | null;
     error?: string;
+    /** 以前に許可したサービス。確認が済んだら、数秒後に自動で「許可して続ける」を押す */
+    autoContinue?: boolean;
   }
-> = ({ user, admin, me, clientName, clientHome, scopes, checks, fields, csrf, returnTo, turnstileSiteKey, error }) => (
+> = ({ user, admin, me, clientName, clientHome, scopes, checks, fields, csrf, returnTo, turnstileSiteKey, error, autoContinue }) => (
   <Layout title={`${clientName} へのログイン`} user={user} admin={admin}>
     <div class="shell">
       <section class="split">
@@ -209,7 +211,7 @@ export const ConsentPage: FC<
               {error}
             </p>
           )}
-          <form method="post" action="/authorize">
+          <form method="post" action="/authorize" data-consent-form="" data-turnstile={turnstileSiteKey ? "" : undefined} data-auto={autoContinue ? "" : undefined}>
             <Hidden fields={fields} />
             <input type="hidden" name="csrf" value={csrf} />
             {turnstileSiteKey && (
@@ -225,12 +227,21 @@ export const ConsentPage: FC<
                   data-error-callback="phosssoTurnstileReset"
                 />
                 <p class="hint">人による操作かを確認しています。確認が済むと「許可して続ける」を押せます。</p>
-                <script src={`/assets/turnstile.js?v=${CSS_VERSION}`} defer></script>
                 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" defer></script>
               </div>
             )}
+            {autoContinue && (
+              <div class="auto-note">
+                <p>
+                  以前に許可したサービスなので、{turnstileSiteKey ? "確認が済むと" : ""}自動で続けます。<span data-auto-count></span>
+                </p>
+                <button class="btn btn-ghost btn-sm" type="button" data-auto-cancel="" hidden>
+                  自動で続けない
+                </button>
+              </div>
+            )}
             <div class="actions">
-              <button class="btn btn-primary" type="submit" name="decision" value="allow" disabled={!!turnstileSiteKey} data-turnstile-submit={turnstileSiteKey ? "" : undefined}>
+              <button class="btn btn-primary" type="submit" name="decision" value="allow" disabled={!!turnstileSiteKey} data-allow="">
                 許可して続ける
               </button>
               <button class="btn btn-secondary" type="submit" name="decision" value="deny">
@@ -238,6 +249,7 @@ export const ConsentPage: FC<
               </button>
             </div>
           </form>
+          <script src={`/assets/consent.js?v=${CSS_VERSION}`} defer></script>
           <form method="post" action="/switch" style="margin-top:16px">
             <input type="hidden" name="csrf" value={csrf} />
             <input type="hidden" name="return_to" value={returnTo} />
